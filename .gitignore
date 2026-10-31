@@ -1,0 +1,97 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Testing & quality caches
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+
+# Data directories (preserve .gitkeep)
+data/raw/*
+!data/raw/.gitkeep
+data/interim/*
+!data/interim/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+data/samples/*
+!data/samples/.gitkeep
+
+# Large data, models, and serialized formats
+*.gz
+*.parquet
+*.pt
+*.pth
+*.joblib
+*.pkl
+*.h5
+
+# Models, artifacts, and logs output directories (preserve .gitkeep)
+models/*
+!models/.gitkeep
+artifacts/*
+!artifacts/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Jupyter Notebooks checkpoints
+.ipynb_checkpoints/
+notebooks/*
+!notebooks/.gitkeep
+
+# Environment variables & secrets
+.env
+.env.*
+secrets/
+*.pem
+*.key
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.deb
+*.pdf
+*.docx
+*.zip
+*.log
+
+# Local-only material (never commit)
+literature/
+phase0_environment_report.md
+*.local.md
+
+# Local-only workspace (reports, papers, literature, notes): never commit
+local/

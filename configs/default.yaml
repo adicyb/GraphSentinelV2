@@ -1,0 +1,18 @@
+# GraphSentinel Default Configuration
+# Global system parameters, seed control, and cross-cutting paths.
+# All values are configuration placeholders marked [TBD] pending Phase 0 environment audit.
+
+system:
+  seed: 42 # Random seed for reproducibility [TBD]
+  device: "cuda" # Compute device: "cuda" or "cpu" [TBD]
+  num_workers: 4 # Data loader worker threads [TBD]
+
+paths:
+  data_dir: "data" # Base data directory [TBD]
+  models_dir: "models" # Saved model artifacts directory [TBD]
+  artifacts_dir: "artifacts" # Intermediate evaluation/pipeline outputs [TBD]
+  logs_dir: "logs" # Execution and evaluation logs [TBD]
+
+logging:
+  level: "INFO" # Logging verbosity [TBD]
+  log_to_file: true # Flag for file-based logging [TBD]

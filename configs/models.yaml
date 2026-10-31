@@ -1,0 +1,36 @@
+# GraphSentinel Model Architecture & Training Configuration
+# Hyperparameters for behavioral baselines, GNN models, and fusion weights.
+# All values are configuration placeholders marked [TBD] pending Phase 5/7 optimization.
+
+baselines:
+  isolation_forest:
+    n_estimators: 100 # Number of isolation trees [TBD]
+    contamination: "auto" # Proportion of anomalies [TBD]
+    random_state: 42 # Seed [TBD]
+  one_class_svm:
+    kernel: "rbf" # Kernel function [TBD]
+    gamma: "scale" # Kernel coefficient [TBD]
+    nu: 0.05 # Upper bound on margin errors [TBD]
+
+gnn:
+  graphsage:
+    in_channels: 64 # Input node/edge representation dimension [TBD]
+    hidden_channels: 128 # Hidden layer dimension [TBD]
+    out_channels: 64 # Latent embedding dimension [TBD]
+    num_layers: 2 # Message passing hops [TBD]
+    dropout: 0.2 # Dropout probability [TBD]
+    learning_rate: 0.001 # Optimizer learning rate [TBD]
+    batch_size: 512 # Mini-batch link prediction size [TBD]
+  gat:
+    in_channels: 64 # Input representation dimension [TBD]
+    hidden_channels: 128 # Hidden layer dimension [TBD]
+    out_channels: 64 # Latent embedding dimension [TBD]
+    num_heads: 4 # Multi-head attention heads [TBD]
+    dropout: 0.2 # Dropout probability [TBD]
+
+fusion:
+  strategy: "calibrated_linear" # Fusion mechanism [TBD]
+  w_behavior: 0.33 # Behavioral model weight [TBD]
+  w_graph: 0.33 # Relational graph model weight [TBD]
+  w_temporal: 0.34 # Temporal sequence weight [TBD]
+  threshold_criterion: "precision_at_k" # Tuning objective on validation split [TBD]

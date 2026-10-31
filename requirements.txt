@@ -1,0 +1,26 @@
+# GraphSentinel Dependencies
+# NOTE: Versions are deliberately not pinned here. Specific versions will be pinned
+# only after the Phase 0 environment audit confirms compatibility with host hardware
+# (Intel i5-12500H, ~14 GB RAM, NVIDIA RTX 3050 4 GB VRAM) and CUDA/PyTorch/PyG toolchains.
+#
+# Planned Core Libraries (Names only, no versions):
+# - torch
+# - torchvision
+# - torchaudio
+# - torch-geometric
+# - pyg-lib
+# - torch-scatter
+# - torch-sparse
+# - scikit-learn
+# - networkx
+# - pandas
+# - polars
+# - pyarrow
+# - pydantic
+# - pyyaml
+# - rich
+# - typer
+#
+# Planned Development & Testing Libraries:
+# - pytest
+# - ruff

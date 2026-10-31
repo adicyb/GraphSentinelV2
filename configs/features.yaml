@@ -1,0 +1,17 @@
+# GraphSentinel Feature Engineering Configuration
+# Behavioral profiles, graph temporal window sizes, and missing modality settings.
+# All values are configuration placeholders marked [TBD] pending Phase 4/6 design freeze.
+
+temporal_windows:
+  window_size_seconds: null # Observation window duration in seconds [TBD: selected by validation experiments]
+  slide_step_seconds: null # Sliding window stride in seconds [TBD: selected by validation experiments]
+
+behavioral_features:
+  user_host_counts: true # Track historical source-destination pairs [TBD]
+  authentication_type_dist: true # Authentication method entropy/distribution [TBD]
+  failed_logon_ratio: true # Failure rate tracking [TBD]
+  novel_destination_flag: true # First-seen destination indicator [TBD]
+
+missing_modality:
+  policy: "explicit_mask" # Missing modality strategy: explicit mask vector [TBD]
+  mask_dim: 3 # Indicator vector length for [auth, proc, flows] [TBD]

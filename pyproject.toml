@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "graphsentinel"
+version = "0.0.0"
+description = "An Open, Multimodal Graph Neural Network Framework for Lateral Movement Detection in Enterprise Networks"
+readme = "README.md"
+# [TO VERIFY against PyTorch/PyG compatibility]
+requires-python = ">=3.10"
+authors = [
+    { name = "adicyb" }
+]
+# Dependencies left empty; package versions are pinned only after Phase 0 environment audit
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    # Dev tooling versions to be pinned following environment verification [TBD]
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_functions = ["test_*"]
+markers = [
+    "realdata: tests that read real LANL data files and are skipped when absent",
+]

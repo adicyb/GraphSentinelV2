@@ -1,0 +1,23 @@
+# GraphSentinel Data Ingestion & Splitting Configuration
+# Dataset parameters, file paths, and chronological partition boundaries.
+# All values are configuration placeholders marked [TBD] pending Phase 2/3 inspection.
+
+lanl:
+  raw_dir: "data/raw" # Path to raw LANL files [TBD]
+  interim_dir: "data/interim" # Normalized chunk directory [TBD]
+  processed_dir: "data/processed" # Feature-ready dataset directory [TBD]
+  auth_filename: "auth.txt.gz" # Authentication event file [TBD]
+  flows_filename: "flows.txt.gz" # Network flow record file [TBD]
+  proc_filename: "proc.txt.gz" # Process event record file [TBD]
+  redteam_filename: "redteam.txt.gz" # Red team ground truth file [TBD]
+
+chronological_split:
+  train_start_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
+  train_end_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
+  val_start_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
+  val_end_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
+  test_start_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
+  test_end_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
+
+sampling:
+  chunk_size: 100000 # Streaming ingestion chunk size [TBD]
