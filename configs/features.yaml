@@ -1,3 +1,8 @@
+# DEPRECATED (Phase 0/1 Draft — Do not use for A10/D4 runs)
+# Multimodal proc/flows feature windows in this draft were deferred; production D4
+# authentication features are configured in configs/data.yaml and code defaults.
+# Kept read-only with original keys preserved for historical reference only.
+#
 # GraphSentinel Feature Engineering Configuration
 # Behavioral profiles, graph temporal window sizes, and missing modality settings.
 # All values are configuration placeholders marked [TBD] pending Phase 4/6 design freeze.

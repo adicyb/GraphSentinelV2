@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Security Overview</h1>
+    <div class="subtitle">
+      Read-only summary of ranked GraphSentinel authentication alerts, daily distribution, and artifact provenance.
+    </div>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn-primary" href="/alerts">Open Alert Explorer</a>
+  </div>
+</div>
+
+{% if overview.provenance.coverage_badge == 'coverage_incomplete' %}
+<div class="banner banner-bad">
+  <strong>Coverage Warning:</strong> Replay provenance reports <code>coverage_incomplete</code>.
+  Pre-alert graph history may omit prior events; treat downstream context carefully.
+</div>
+{% elif overview.provenance.coverage_badge == 'coverage_assumed' %}
+<div class="banner banner-warn">
+  <strong>Coverage Notice:</strong> Replay provenance reports <code>coverage_assumed</code>
+  (stream start observed at boundary without trusted full-prefix manifest verification).
+</div>
+{% elif overview.provenance.coverage_badge == 'alerts_only' %}
+<div class="banner banner-info">
+  <strong>Alerts-Only Mode:</strong> Loaded ranked alerts JSONL without Phase 7.3 explanation provenance.
+  Replay completeness and causal subgraphs are not present in this view.
+</div>
+{% endif %}
+
+{% for cw in overview.provenance.consistency_warnings %}
+<div class="banner {{ 'banner-warn' if cw.severity == 'warning' else 'banner-info' }}">
+  <strong>{{ cw.title }} (<code>{{ cw.code }}</code>):</strong> {{ cw.message }}
+</div>
+{% endfor %}
+
+{% if overview.is_empty %}
+<div class="card">
+  <div class="card-title">
+    <span>Standby State — No Alert Artifacts Loaded</span>
+    <span class="pill">EMPTY STATE</span>
+  </div>
+  <p>
+    The dashboard server is running in read-only standby mode because no alerts JSONL or Phase 7.3
+    explanation artifacts were supplied (or the inspected artifact set contains zero alert records).
+  </p>
+  <p class="subtitle">
+    Generate label-free alerts or explanations locally, then relaunch with an artifact path or <code>--run-dir</code>:
+  </p>
+  <div class="code-box">graphsentinel score --checkpoint &lt;ckpt.pt&gt; --input &lt;auth.txt&gt; --output-jsonl alerts_top1000.jsonl
+graphsentinel explain --alerts-jsonl alerts_top1000.jsonl --output-json explanations.json
+graphsentinel dashboard --alerts-jsonl alerts_top1000.jsonl --explanations-json explanations.json</div>
+  <ul class="notice-list">
+    {% for notice in overview.provenance.notices %}
+    <li>{{ notice }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<section class="grid-kpi" aria-label="Key Overview Metrics">
+  <div class="card">
+    <div class="kpi-label">Total Loaded Alerts</div>
+    <div class="kpi-value">{{ overview.total_alerts }}</div>
+    <div class="kpi-sub">Mode: <span class="mono">{{ overview.mode }}</span></div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Active Days</div>
+    <div class="kpi-value">{{ overview.day_count }}</div>
+    <div class="kpi-sub">
+      {% if overview.min_time is not none %}
+      Window <span class="mono">{{ overview.min_time }}–{{ overview.max_time }}</span>s
+      {% else %}
+      No active event window
+      {% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Max Anomaly Score</div>
+    <div class="kpi-value">
+      {% if overview.max_anomaly_score is not none %}
+      {{ "%.4f"|format(overview.max_anomaly_score) }}
+      {% else %}
+      —
+      {% endif %}
+    </div>
+    <div class="kpi-sub">higher_is_more_anomalous (-compat)</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Cold-Start Alerts</div>
+    <div class="kpi-value">{{ overview.cold_start_alert_count }}</div>
+    <div class="kpi-sub">Unseen user or host at scoring time</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Observed Entities</div>
+    <div class="kpi-value">{{ overview.unique_users }} / {{ overview.unique_dst_hosts }}</div>
+    <div class="kpi-sub">Unique users / dst hosts ({{ overview.unique_src_hosts }} src)</div>
+  </div>
+</section>
+
+<section class="grid-two">
+  <div class="card">
+    <div class="card-title">
+      <span>Daily Alert Distribution (SVG)</span>
+      <span class="pill">Top-50 Highlighted</span>
+    </div>
+    {{ daily_chart_svg | safe }}
+    {% if overview.daily_summaries %}
+    <div class="table-wrap" style="margin-top: 12px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Day</th>
+            <th>Total</th>
+            <th>Top-50</th>
+            <th>Top-100</th>
+            <th>Top-500</th>
+            <th>Top-1000</th>
+            <th>Max Anomaly</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for d in overview.daily_summaries %}
+          <tr>
+            <td class="mono"><a href="/alerts?day={{ d.day_index }}">Day {{ d.day_index }}</a></td>
+            <td class="mono">{{ d.count }}</td>
+            <td class="mono">{{ d.top50_count }}</td>
+            <td class="mono">{{ d.top100_count }}</td>
+            <td class="mono">{{ d.top500_count }}</td>
+            <td class="mono">{{ d.top1000_count }}</td>
+            <td class="mono">{{ "%.4f"|format(d.max_anomaly_score) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Provenance &amp; Coverage Indicators</span>
+      <span class="pill pill-info">READ-ONLY</span>
+    </div>
+    <table>
+      <tbody>
+        <tr>
+          <th>Coverage Badge</th>
+          <td class="mono">{{ overview.provenance.coverage_badge }}</td>
+        </tr>
+        <tr>
+          <th>Coverage States</th>
+          <td class="mono">
+            {{ overview.provenance.coverage_states_present | join(", ") if overview.provenance.coverage_states_present else "not_applicable" }}
+          </td>
+        </tr>
+        <tr>
+          <th>History Statuses</th>
+          <td class="mono">
+            {{ overview.provenance.history_completeness_statuses | join(", ") if overview.provenance.history_completeness_statuses else "not_applicable" }}
+          </td>
+        </tr>
+        <tr>
+          <th>Score Parity</th>
+          <td>
+            <span class="mono">{{ overview.provenance.recomputed_score_parity_statuses | join(", ") if overview.provenance.recomputed_score_parity_statuses else "not_verified" }}</span>
+            <div class="kpi-sub">{{ overview.provenance.recomputed_score_parity_note }}</div>
+          </td>
+        </tr>
+        <tr>
+          <th>Labels Used</th>
+          <td class="mono">{{ overview.provenance.labels_used }} (Detection accuracy not evaluated)</td>
+        </tr>
+        <tr>
+          <th>Test Protection</th>
+          <td class="mono">{{ overview.provenance.test_partition_protected }} ([1036800, 1296000) blocked)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    {% if overview.model_breakdown %}
+    <div class="card-title" style="margin-top: 16px;">
+      <span>Model Architecture Breakdown</span>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Arch</th>
+            <th>Model</th>
+            <th>Epoch</th>
+            <th>SHA-256 Prefix</th>
+            <th>Alerts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for m in overview.model_breakdown %}
+          <tr>
+            <td class="mono">{{ m.model_architecture }}</td>
+            <td class="mono">{{ m.model_name }}</td>
+            <td class="mono">{{ m.checkpoint_epoch if m.checkpoint_epoch is not none else "—" }}</td>
+            <td class="mono">{{ m.checkpoint_sha256[:12] if m.checkpoint_sha256 else "—" }}</td>
+            <td class="mono">{{ m.count }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+{% if overview.provenance.run_metrics_summary or overview.provenance.artifacts %}
+<section class="card">
+  <div class="card-title">
+    <span>Loaded Artifact Provenance &amp; Operational Telemetry</span>
+    <span class="pill">SHA-256 Verified Read</span>
+  </div>
+  {% if overview.provenance.run_metrics_summary %}
+  {% set rm = overview.provenance.run_metrics_summary %}
+  {% set op = rm.metrics %}
+  <div class="banner banner-info">
+    <strong>Operational Inference Metrics ({{ rm.phase or "inference" }}):</strong>
+    Scored Events = <span class="mono">{{ op.get("scored_events", "—") }}</span> ·
+    Retained Alerts = <span class="mono">{{ op.get("retained_alerts", "—") }}</span> ·
+    Throughput = <span class="mono">{{ op.get("throughput_events_per_sec", "—") }} ev/s</span> ·
+    Labels Used = <span class="mono">{{ rm.labels_used }}</span>
+    (operational engine throughput only, not detection Recall@K).
+  </div>
+  {% endif %}
+  {% if overview.provenance.artifacts %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Path</th>
+          <th>Records</th>
+          <th>Bytes</th>
+          <th>SHA-256</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for art in overview.provenance.artifacts %}
+        <tr>
+          <td class="mono">{{ art.artifact_type }}</td>
+          <td class="mono">{{ art.path }}</td>
+          <td class="mono">{{ art.record_count }}</td>
+          <td class="mono">{{ art.size_bytes }}</td>
+          <td class="mono">{{ art.sha256 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if overview.top_alerts_preview %}
+<section class="card">
+  <div class="card-title">
+    <span>Highest-Anomaly Alerts Preview (Inferred Ranking)</span>
+    <a href="/alerts?sort=anomaly_desc">View All Sorted &rarr;</a>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-inferred">Rank</th>
+          <th class="col-observed">Day</th>
+          <th class="col-observed">Time</th>
+          <th class="col-observed">Event ID</th>
+          <th class="col-observed">Src User</th>
+          <th class="col-observed">Src &rarr; Dst Host</th>
+          <th class="col-inferred">Anomaly Score</th>
+          <th class="col-inferred">Compat Score</th>
+          <th class="col-inferred">Cold Start</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in overview.top_alerts_preview %}
+        <tr>
+          <td class="mono">#{{ a.rank }}</td>
+          <td class="mono">{{ a.day_index }}</td>
+          <td class="mono">{{ a.time }}</td>
+          <td class="mono">
+            <a href="/alerts/detail?event_id={{ a.event_id | urlencode }}&amp;stream_seq={{ a.stream_seq }}">{{ a.event_id }}</a>
+          </td>
+          <td class="mono">{{ a.src_user }}</td>
+          <td class="mono">{{ a.src_computer }} &rarr; {{ a.dst_computer }}</td>
+          <td class="mono">{{ "%.6f"|format(a.anomaly_score) }}</td>
+          <td class="mono">{{ "%.6f"|format(a.compatibility_score) }}</td>
+          <td>
+            {% if a.any_cold_start %}
+            <span class="pill pill-warn">COLD</span>
+            {% else %}
+            <span class="pill">SEEN</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

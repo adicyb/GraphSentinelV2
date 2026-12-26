@@ -12,12 +12,14 @@ lanl:
   redteam_filename: "redteam.txt.gz" # Red team ground truth file [TBD]
 
 chronological_split:
-  train_start_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
-  train_end_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
-  val_start_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
-  val_end_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
-  test_start_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
-  test_end_time: null # Explicit timestamp boundary in dataset-relative seconds [TBD: set after Red Team inspection]
+  # Approved Decision D4: burst-preserving split in dataset-relative seconds.
+  # Partitions are contiguous, non-overlapping half-open intervals [start, end).
+  train_start_time: 0 # Dataset-relative seconds: [0, 691200), Days 0–7 (historical baseline)
+  train_end_time: 691200 # Dataset-relative seconds: Day 8.0 start (end of Day 7)
+  val_start_time: 691200 # Dataset-relative seconds: [691200, 1036800), Days 8–11 (burst 1 operating-point selection / alert-budget tuning)
+  val_end_time: 1036800 # Dataset-relative seconds: Day 12.0 start (end of Day 11)
+  test_start_time: 1036800 # Dataset-relative seconds: [1036800, 1296000), Days 12–14 (burst 2 holdout evaluation)
+  test_end_time: 1296000 # Dataset-relative seconds: Day 15.0 end of multimodal window (end of Day 14)
 
 sampling:
   chunk_size: 100000 # Streaming ingestion chunk size [TBD]

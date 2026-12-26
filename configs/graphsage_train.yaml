@@ -1,0 +1,97 @@
+# GraphSentinel — HeteroGraphSAGE Training Configuration
+# Authoritative Invariants: Methodological Decision D4, Architectural Decision A10
+
+# 1. Model Architecture
+model_type: graphsage
+hidden_dim: 64
+num_layers: 2
+dropout: 0.1
+edge_embed_dim: 16
+user_feat_dim: 4
+host_feat_dim: 4
+edge_attr_dim: 4
+
+# 2. Optimizer Settings
+optimizer_type: AdamW
+learning_rate: 0.001
+weight_decay: 0.0001
+eps: 1.0e-08
+betas:
+  - 0.9
+  - 0.999
+momentum: 0.9
+
+# 3. Learning Rate Scheduler
+scheduler_type: cosine
+warmup_steps: 0
+min_lr: 1.0e-06
+step_size: 5
+gamma: 0.5
+
+# 4. Training Dynamics & Objective
+batch_size: 128
+num_negatives: 5
+margin: 1.0
+gradient_accumulation_steps: 4
+max_grad_norm: 1.0
+num_epochs: 10
+patience: 5
+min_delta: 0.0001
+
+# 5. Temporal Neighborhood Sampling & Negatives
+fanout:
+  - 15
+  - 10
+negative_strategy: uniform
+corruption_mode: dst_host
+mixed_branches:
+  - dst_host
+  - src_host
+max_collision_retries: 5
+degree_power: 0.75
+compact_tracker: true
+e_subbatch_target: 90000
+emergency_max_nodes: null
+emergency_max_edges: null
+
+# 6. Chronological Boundaries (Decision D4)
+train_start_time: 0
+train_end_time: 691200
+val_start_time: 691200
+val_end_time: 1036800
+max_train_events: null
+max_val_events: null
+# Static pre-splitting nominal step budget; runtime ClampedSegmentCosineLR dynamically
+# uses measured adaptive_horizon_steps (2,466,740 steps after recursive midpoint subbatching).
+# Kept unchanged to preserve historical checkpoint/config compatibility.
+total_optimizer_steps: 1817700
+
+# 7. Hardware & Precision (RTX 3050 4GB Safety Envelope)
+device: cuda
+use_amp: false
+empty_cache_frequency: 100
+max_vram_gb: 3.5
+max_ram_percent: 95.0
+
+# 8. Evaluation Protocol
+eval_every_epochs: 1
+eval_budgets:
+  - 50
+  - 100
+  - 500
+  - 1000
+primary_metric: recall_at_100
+metric_mode: max
+
+# 9. Artifact Paths
+standardizer_path: models/edge_standardizer.pt
+output_dir: experiments/graphsage_run
+checkpoint_dir: experiments/graphsage_run/checkpoints
+log_dir: experiments/graphsage_run/logs
+resume_checkpoint_path: null
+save_latest: true
+save_best: true
+
+# 10. Reproducibility
+seed: 42
+deterministic: true

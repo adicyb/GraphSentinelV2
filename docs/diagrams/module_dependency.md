@@ -1,59 +1,60 @@
 # Module Dependency Hierarchy Diagram
 
-This diagram specifies the strictly allowed import and dependency directions across the GraphSentinel codebase. Upstream modules provide foundational definitions and data loaders, while downstream consumer tiers import from upstream components. Cyclic dependencies and reverse dependencies (such as modeling or detection packages importing visualization dashboards) are strictly prohibited.
+This diagram specifies the strictly allowed dependency directions across the realized GraphSentinel codebase (`src/graphsentinel/`). Note that `fusion` (`src/graphsentinel/fusion/__init__.py`) remains a deferred placeholder stub unused by `attack_chain`, `evaluation`, `cli`, or `dashboard`.
 
 ```mermaid
 flowchart TD
-    UTILS["utils (Shared base helpers)"]
-    SCHEMA["schema (Canonical entity & event models)"]
-    INGEST["ingestion (Parsers & chunked stream loaders)"]
-    FEAT["features (Tabular profiling & windowing)"]
-    GRAPH["graph (PyG converters & graph snapshots)"]
-    MODELS["models (Model architectures: IF, OC-SVM, GraphSAGE, GAT)"]
-    DETECTION["detection (Scorers, calibrators & thresholds)"]
-    FUSION["fusion (Multimodal evidence fusion engine)"]
-    CHAIN["attack_chain (Temporal correlation & clustering)"]
-    EXPLAIN["explainability (Subgraph explanations & summaries)"]
-    EVAL["evaluation (Chronological metrics & ablations)"]
-    CLI["cli & scripts (CLI entrypoints & replay)"]
-    DASH["dashboard (Analyst web interface)"]
+    UTILS["utils (Chronological guards & software provenance)"]
+    SCHEMA["schema (Canonical entities, AuthEvent, SplitPartition)"]
+    INGEST["ingestion (Chunked LANL auth/flows/proc/dns readers)"]
+    FEAT["features (35D auth baselines & EdgeFeatureStandardizer)"]
+    GRAPH["graph (A10 USER/HOST CSR tracker & causal sampler)"]
+    MODELS["models (Baselines, HeteroGraphSAGE, HeteroGAT, scoring head)"]
+    TRAINING["training (Engine, checkpoints, D4 shards, validator)"]
+    DETECTION["detection (TemporalInferenceEngine & TopKAlertBuffer)"]
+    FUSION["fusion (Deferred multimodal stub - unused)"]
+    CHAIN["attack_chain (Correlative candidate chains only)"]
+    EXPLAIN["explainability (Causal subgraph, GAT attention, conservative MITRE)"]
+    EVAL["evaluation (Recall@K & MRR; Red Team isolated)"]
+    CLI["cli & scripts (7-command CLI & training/bundle helpers)"]
+    DASH["dashboard (Read-only local SOC dashboard)"]
 
-    %% Allowed dependency hierarchy
-    SCHEMA --> UTILS
+    %% Implemented dependency hierarchy
     INGEST --> SCHEMA
-    INGEST --> UTILS
-
     FEAT --> SCHEMA
-    FEAT --> UTILS
-
     GRAPH --> SCHEMA
     GRAPH --> UTILS
 
-    MODELS --> UTILS
     MODELS --> GRAPH
     MODELS --> FEAT
 
+    TRAINING --> MODELS
+    TRAINING --> GRAPH
+    TRAINING --> FEAT
+    TRAINING --> EVAL
+    TRAINING --> UTILS
+
     DETECTION --> MODELS
+    DETECTION --> GRAPH
+    DETECTION --> TRAINING
     DETECTION --> SCHEMA
+    DETECTION --> UTILS
 
-    FUSION --> DETECTION
-    FUSION --> SCHEMA
-
-    CHAIN --> FUSION
-    CHAIN --> GRAPH
-
-    EXPLAIN --> CHAIN
-    EXPLAIN --> MODELS
-
-    EVAL --> FUSION
-    EVAL --> DETECTION
     EVAL --> SCHEMA
+    EVAL --> UTILS
 
-    CLI --> EVAL
-    CLI --> CHAIN
-    CLI --> FUSION
+    CHAIN --> DETECTION
+    EXPLAIN --> DETECTION
+    EXPLAIN --> CHAIN
+    EXPLAIN --> GRAPH
 
-    DASH --> EVAL
-    DASH --> CHAIN
+    CLI --> DETECTION
+    CLI --> EXPLAIN
+    CLI --> DASH
+    CLI --> UTILS
+
+    DASH --> DETECTION
     DASH --> EXPLAIN
+    DASH --> CHAIN
+    DASH --> UTILS
 ```

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Correlative Attack Chain · {{ chain.chain_id }}</h1>
+    <div class="subtitle">
+      Chronological sequence of {{ chain.event_count }} correlated alert(s) spanning t={{ chain.start_time }}..{{ chain.end_time }}s ({{ chain.duration_seconds }}s).
+    </div>
+  </div>
+  <div class="btn-row">
+    <span class="pill pill-warn">{{ chain.confirmation_status }} · Confirmed Lateral Movement: {{ chain.is_confirmed_lateral_movement }}</span>
+    <a class="btn" href="/chains">All Chains</a>
+  </div>
+</div>
+
+<div class="banner banner-warn">
+  <strong>Hypothesis Only:</strong> Correlation links (<span class="mono">shared_user</span>, <span class="mono">host_pivot_candidate</span>, <span class="mono">shared_src_host</span>, <span class="mono">shared_dst_host</span>) do not establish malicious lateral movement.
+</div>
+
+<section class="card">
+  <div class="card-title">
+    <span>Chain Relationship Visualization (SVG)</span>
+    <span class="pill pill-warn">correlative_candidate_only</span>
+  </div>
+  {{ chain_svg | safe }}
+</section>
+
+<section class="grid-kpi">
+  <div class="card">
+    <div class="kpi-label">Unique Users ({{ chain.unique_users | length }})</div>
+    <div class="kpi-sub mono">{{ chain.unique_users | join(", ") }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Unique Hosts ({{ chain.unique_hosts | length }})</div>
+    <div class="kpi-sub mono">{{ chain.unique_hosts | join(", ") }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Anomaly Score Range</div>
+    <div class="kpi-value">{{ "%.4f"|format(chain.min_anomaly_score) }}..{{ "%.4f"|format(chain.max_anomaly_score) }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">R1 Relationship Novelty</div>
+    <div class="kpi-sub mono">
+      first_seen={{ chain.relationship_novelty_summary.get("first_seen_r1", 0) }} ·
+      repeated={{ chain.relationship_novelty_summary.get("repeated_r1", 0) }} ·
+      unknown={{ chain.relationship_novelty_summary.get("unknown_without_state", 0) }}
+    </div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-title">
+    <span>Chronological Events ({{ chain.events | length }})</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Step</th>
+          <th>Time / Day</th>
+          <th>Rank</th>
+          <th>Event ID</th>
+          <th>User</th>
+          <th>Src &rarr; Dst Host</th>
+          <th>Anomaly Score</th>
+          <th>R1 Pre-Alert Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ev in chain.events %}
+        <tr>
+          <td class="mono">#{{ loop.index }}</td>
+          <td class="mono">t={{ ev.time }}s (D{{ ev.day_index }})</td>
+          <td class="mono">#{{ ev.rank }}</td>
+          <td class="mono">
+            {% if ev.resolved_stream_seq is not none and not ev.is_ambiguous_id %}
+            <a href="/alerts/detail?event_id={{ ev.event_id | urlencode }}&amp;stream_seq={{ ev.resolved_stream_seq }}">{{ ev.event_id }}</a>
+            {% else %}
+            <a href="/alerts/detail?event_id={{ ev.event_id | urlencode }}">{{ ev.event_id }}</a>
+            {% if ev.is_ambiguous_id %}<span class="pill pill-warn">DISAMBIGUATE</span>{% endif %}
+            {% endif %}
+          </td>
+          <td class="mono">{{ ev.src_user }}</td>
+          <td class="mono">{{ ev.src_computer }} &rarr; {{ ev.dst_computer }}</td>
+          <td class="mono">{{ "%.6f"|format(ev.anomaly_score) }}</td>
+          <td class="mono">{{ ev.r1_relationship_status }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-title">
+    <span>Chronological Correlation Links ({{ link_rows | length }})</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>From Event</th>
+          <th>To Event</th>
+          <th>Timestamps (&Delta;t)</th>
+          <th>Link Types</th>
+          <th>Shared Entities</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lnk in link_rows %}
+        <tr>
+          <td class="mono">
+            {% if lnk.from_status == "resolved" and lnk.from_stream_seq is not none %}
+            <a href="/alerts/detail?event_id={{ lnk.from_event_id | urlencode }}&amp;stream_seq={{ lnk.from_stream_seq }}">{{ lnk.from_event_id }}</a>
+            {% elif lnk.from_status == "ambiguous" %}
+            <a href="/alerts/detail?event_id={{ lnk.from_event_id | urlencode }}">{{ lnk.from_event_id }}</a>
+            <span class="pill pill-warn">DISAMBIGUATE</span>
+            {% else %}
+            <span>{{ lnk.from_event_id }}</span>
+            <span class="pill pill-bad">UNRESOLVED ({{ lnk.from_status | upper }})</span>
+            {% endif %}
+          </td>
+          <td class="mono">
+            {% if lnk.to_status == "resolved" and lnk.to_stream_seq is not none %}
+            <a href="/alerts/detail?event_id={{ lnk.to_event_id | urlencode }}&amp;stream_seq={{ lnk.to_stream_seq }}">{{ lnk.to_event_id }}</a>
+            {% elif lnk.to_status == "ambiguous" %}
+            <a href="/alerts/detail?event_id={{ lnk.to_event_id | urlencode }}">{{ lnk.to_event_id }}</a>
+            <span class="pill pill-warn">DISAMBIGUATE</span>
+            {% else %}
+            <span>{{ lnk.to_event_id }}</span>
+            <span class="pill pill-bad">UNRESOLVED ({{ lnk.to_status | upper }})</span>
+            {% endif %}
+          </td>
+          <td class="mono">{{ lnk.from_time }} &rarr; {{ lnk.to_time }}s (&Delta;t={{ lnk.delta_t_seconds }}s)</td>
+          <td class="mono">{{ lnk.link_types | join(", ") }}</td>
+          <td class="mono">{{ lnk.shared_entities_formatted }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

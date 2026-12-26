@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% set prov = prov_view.provenance %}
+{% set bp = prov_view.bundle_provenance %}
+
+<div class="page-header">
+  <div>
+    <h1>Model &amp; Data Provenance</h1>
+    <div class="subtitle">
+      Grounded file integrity fingerprints, checkpoint metadata, replay coverage states, and score-verification qualifications.
+    </div>
+  </div>
+  <span class="pill pill-ok">TEST [1036800, 1296000) PROTECTED</span>
+</div>
+
+<div class="banner banner-info">
+  <strong>Provenance Fingerprint Honesty:</strong> {{ prov_view.hash_trust_disclaimer }}
+</div>
+
+{% for cw in prov.consistency_warnings %}
+<div class="banner {{ 'banner-warn' if cw.severity == 'warning' else 'banner-info' }}">
+  <strong>{{ cw.title }} (<code>{{ cw.code }}</code>):</strong> {{ cw.message }}
+</div>
+{% endfor %}
+
+<section class="grid-two">
+  <div class="card">
+    <div class="card-title">
+      <span>Score Parity vs Subgraph Invariance</span>
+      <span class="pill pill-warn">{{ prov_view.recomputed_score_parity_status }}</span>
+    </div>
+    <table>
+      <tbody>
+        <tr>
+          <th>Original Inference Score Parity</th>
+          <td>
+            <span class="pill pill-warn">{{ prov_view.recomputed_score_parity_status }}</span>
+            <div class="kpi-sub">{{ prov_view.recomputed_score_parity_reason }}</div>
+          </td>
+        </tr>
+        <tr>
+          <th>Explained Alerts Loaded</th>
+          <td class="mono">{{ prov_view.explained_alert_count }}</td>
+        </tr>
+        <tr>
+          <th>Reconstructed-Subgraph Score Invariance Verified</th>
+          <td class="mono">{{ prov_view.invariance_verified_count }} alert(s)</td>
+        </tr>
+        <tr>
+          <th>Attention Not Applicable (GraphSAGE)</th>
+          <td class="mono">{{ prov_view.invariance_not_applicable_count }} alert(s)</td>
+        </tr>
+        <tr>
+          <th>Labels Used / Eval Metrics</th>
+          <td class="mono">labels_used={{ prov.labels_used }} · Recall@K and MRR are not computed in dashboard</td>
+        </tr>
+        <tr>
+          <th>Test Partition Block</th>
+          <td class="mono">{{ prov.test_partition_protected }} · interval [1036800, 1296000) rejected across all artifacts</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Replay Coverage Summary</span>
+      <span class="mono">{{ prov.coverage_badge }}</span>
+    </div>
+    <table>
+      <tbody>
+        <tr><th>Dashboard Mode</th><td class="mono">{{ prov.mode }} (empty={{ prov.is_empty }})</td></tr>
+        <tr><th>Cross-Artifact Consistency</th><td class="mono">{{ prov.consistency_status }}</td></tr>
+        <tr><th>Coverage States Present</th><td class="mono">{{ prov.coverage_states_present | join(", ") if prov.coverage_states_present else "unavailable_alerts_only" }}</td></tr>
+        <tr><th>History Completeness</th><td class="mono">{{ prov.history_completeness_statuses | join(", ") if prov.history_completeness_statuses else "unavailable_alerts_only" }}</td></tr>
+        <tr><th>Replay Modes</th><td class="mono">{{ prov.replay_modes | join(", ") if prov.replay_modes else "none" }}</td></tr>
+        <tr><th>Recorded Checkpoint SHA-256s</th><td class="mono">{{ prov.checkpoint_sha256s | join(", ") if prov.checkpoint_sha256s else "—" }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-title">
+    <span>Phase 7.3 Explanation Bundle Metadata</span>
+    {% if bp.has_bundle %}
+    <span class="pill pill-ok">BUNDLE LOADED</span>
+    {% else %}
+    <span class="pill pill-warn">UNAVAILABLE (NO EXPLANATIONS.JSON BUNDLE)</span>
+    {% endif %}
+  </div>
+  {% if not bp.has_bundle %}
+  <p class="subtitle">
+    Top-level bundle metadata (<span class="mono">initial_state_provenance</span>, <span class="mono">checkpoint_provenance</span>, and <span class="mono">attack_chains[]</span>) is unavailable unless an <span class="mono">explanations.json</span> bundle is supplied.
+  </p>
+  {% else %}
+  <table>
+    <tbody>
+      <tr><th>Generated At</th><td class="mono">{{ bp.generated_at if bp.generated_at else "—" }}</td></tr>
+      <tr><th>Source Alerts JSONL</th><td class="mono">{{ bp.alerts_jsonl if bp.alerts_jsonl else "—" }}</td></tr>
+      <tr><th>Bundle Counts</th><td class="mono">explanations={{ bp.bundle_explanation_count }}, chains={{ bp.bundle_chain_count }}</td></tr>
+      {% if bp.initial_state_provenance %}
+      {% set isp = bp.initial_state_provenance %}
+      <tr>
+        <th>Initial Tracker State</th>
+        <td class="mono">
+          provided={{ isp.get("provided") }} · path={{ isp.get("source_path") }} ·
+          sha256={{ isp.get("sha256") }} · schema={{ isp.get("schema_version") }} ·
+          last_committed_time={{ isp.get("last_committed_time") }} · compact_mode={{ isp.get("compact_mode") }}
+        </td>
+      </tr>
+      {% endif %}
+      {% if bp.checkpoint_provenance %}
+      {% set cp = bp.checkpoint_provenance %}
+      <tr>
+        <th>Checkpoint Provenance</th>
+        <td class="mono">
+          arch={{ cp.get("model_architecture", "—") }} ({{ cp.get("model_name", "—") }}) ·
+          epoch={{ cp.get("checkpoint_epoch", "—") }} ·
+          schema={{ cp.get("checkpoint_schema_version", "—") }} ·
+          ckpt_sha256={{ cp.get("checkpoint_sha256", "—") }} ·
+          std_sha256={{ cp.get("standardizer_sha256", "—") }} ·
+          path={{ cp.get("checkpoint_path", "—") }}
+        </td>
+      </tr>
+      {% endif %}
+      {% if bp.replay_provenance %}
+      {% set brp = bp.replay_provenance %}
+      <tr>
+        <th>Bundle Replay Provenance</th>
+        <td class="mono">
+          mode={{ brp.get("replay_mode") }}, state={{ brp.get("coverage_verification_state") }},
+          completeness={{ brp.get("history_completeness_status") }},
+          required_start={{ brp.get("required_coverage_start") }},
+          effective_start={{ brp.get("effective_replay_coverage_start") }},
+          events_committed={{ brp.get("events_committed") }}
+        </td>
+      </tr>
+      {% endif %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card-title">
+    <span>Loaded File Fingerprints &amp; Model Breakdown</span>
+    <span class="pill">READ-ONLY</span>
+  </div>
+  {% if prov.artifacts %}
+  <div class="table-wrap" style="margin-bottom: 14px;">
+    <table>
+      <thead>
+        <tr>
+          <th>Artifact Type</th>
+          <th>Local Path</th>
+          <th>Records</th>
+          <th>Bytes</th>
+          <th>File SHA-256 Digest (Integrity Fingerprint)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for art in prov.artifacts %}
+        <tr>
+          <td class="mono">{{ art.artifact_type }}</td>
+          <td class="mono">{{ art.path }}</td>
+          <td class="mono">{{ art.record_count }}</td>
+          <td class="mono">{{ art.size_bytes }}</td>
+          <td class="mono">{{ art.sha256 }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="subtitle">No artifacts loaded in standby mode.</p>
+  {% endif %}
+
+  {% if prov_view.model_breakdown %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Architecture</th>
+          <th>Model Name</th>
+          <th>Epoch</th>
+          <th>Recorded Checkpoint SHA-256</th>
+          <th>Alerts</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in prov_view.model_breakdown %}
+        <tr>
+          <td class="mono">{{ m.model_architecture }}</td>
+          <td class="mono">{{ m.model_name }}</td>
+          <td class="mono">{{ m.checkpoint_epoch if m.checkpoint_epoch is not none else "—" }}</td>
+          <td class="mono">{{ m.checkpoint_sha256 if m.checkpoint_sha256 else "—" }}</td>
+          <td class="mono">{{ m.count }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

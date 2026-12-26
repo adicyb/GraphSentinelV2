@@ -1,9 +1,9 @@
-# Fusion Engine Design Diagram
+# Fusion Engine Design Diagram *(Deferred / Not Implemented)*
 
-This diagram presents the theoretical design of GraphSentinel's multimodal evidence fusion engine, combining behavioral anomaly scores, relational graph link prediction scores, and temporal anomaly sequence scores into a unified hybrid score: $S_{hybrid} = f(S_{behavior}, S_{graph}, S_{temporal})$. The flow explicitly handles score normalization, missing-modality indicator masking, and validation-tuned threshold selection.
+This diagram presents the **deferred theoretical design** of GraphSentinel's multimodal evidence fusion engine (`src/graphsentinel/fusion/__init__.py` remains an unimplemented stub; evaluated GraphSentinel models use authentication telemetry only), combining behavioral anomaly scores, relational graph link prediction scores, and temporal anomaly sequence scores into a unified hybrid score: $S_{hybrid} = f(S_{behavior}, S_{graph}, S_{temporal})$.
 
 > [!NOTE]
-> **Design, not a validated detector**: This architecture represents an engineering and research design specification and does not imply an empirically validated detection performance claim.
+> **Deferred Design, Not Implemented or Validated**: This architecture represents an unimplemented historical research design specification and does not describe any active pipeline or empirically validated detection performance claim.
 
 ```mermaid
 flowchart TD

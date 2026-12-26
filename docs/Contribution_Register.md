@@ -1,38 +1,49 @@
 # Contribution Register
 
-**Status**: DRAFT v0.1  
-**Purpose**: Track intended scientific and engineering contributions (N1 through N6), the empirical evidence required to validate each claim, and current validation status.
+**Project Title**: GraphSentinel: Temporal Heterogeneous Graph Learning for Lateral Movement Detection and Attack-Chain Analysis in Enterprise Networks  
+**Status**: Synchronized (Final Research Scope & Three Approved Contributions Aligned)  
+**Purpose**: Document the approved Research Question and Three Core Contributions alongside verified D4 Validation evidence, explicit evaluation limitations, and historical Phase 0–3 prospective traceability (`N1–N6`, `H1–H4`).
 
 ---
 
-## 1. Scientific Context and Novelty Policy
+## 1. Research Question & Scope Boundaries
+
+**Final Approved Research Question:**
+> *Can temporal heterogeneous graph learning improve the identification and ranking of suspicious authentication activity in enterprise networks, while supporting the reconstruction and analysis of potential lateral-movement attack chains?*
 
 > [!IMPORTANT]
-> **Novelty Notice**: All prospective contributions listed below represent intended research aims and engineering objectives. Formal claims of academic or technical novelty are **unconfirmed pending a comprehensive literature review** across graph learning for intrusion detection and enterprise lateral movement detection.
-
-The research framework investigates the core question:
-*Does combining behavioral anomaly detection with relational graph-based learning over multimodal enterprise telemetry improve detection and early identification of lateral movement compared with standalone behavioral detectors?*
-Any performance or capability improvement is treated as an empirical hypothesis to be proven through rigorous experimentation, never as a foregone conclusion.
-
----
-
-## 2. Contribution Claims Register
-
-| ID | Intended Contribution Claim | Core Objective | Required Verifiable Evidence | Status |
-| :--- | :--- | :--- | :--- | :--- |
-| **N1** | **Multimodal Evidence Integration** | Unify disparate enterprise streams (authentication logs, network flows, process executions) into a coherent canonical graph structure. | Streaming parsers and dynamic heterogeneous graph constructor in `src/graphsentinel/` handling multimodal records under a single temporal framework. | Not started |
-| **N2** | **Hybrid Evidence Fusion** | Formulate a robust late-fusion scoring framework $S_{hybrid} = f(S_{behavior}, S_{graph}, S_{temporal})$ with explicit missing-modality indicator masking. | Implementation of masked fusion layer; empirical demonstration that fusion handles absent telemetry streams without catastrophic degradation. | Not started |
-| **N3** | **Controlled Behavioral vs. Relational Comparison** | Conduct a rigorous, head-to-head empirical comparison between tabular behavioral baselines (IF, OC-SVM) and relational GNNs (GraphSAGE, GAT). | Logged benchmark results on identical test splits and evaluation windows directly measuring the incremental value of graph relational structure. | Not started |
-| **N4** | **Early-Detection Evaluation Protocol** | Early-detection evaluation via detection latency and fan-out breadth (hop index not supported by the labels). | Automated detection latency and fan-out breadth metric computation per episode across test compromise events. | Not started |
-| **N5** | **Systematic Modality Ablations** | Quantify the isolated contribution of each telemetry modality (auth-only, flows-only, proc-only, auth+flows, full fusion). | Standardized ablation test suite executing across identical test windows; ablation comparison table logged to `artifacts/`. | Not started |
-| **N6** | **Reproducible, Leak-Free Open Pipeline** | Provide an open-source, leak-free, strictly chronological pipeline conforming to reproducible evaluation standards. | Fully passing automated test suite; strict chronological splits; isolated ground truth; configuration tracking; no data leakage. | Not started |
+> **Mandatory Scope & Limitations Notice**:
+> - **Authentication-only evaluated models:** Implemented baselines and A10 GNNs evaluate **authentication (`auth`) telemetry only** (`LogOn` rows for GNNs; scoped `auth` orientations for baselines). **Network-flow (`flows`) and process (`proc`) fusion are deferred and not implemented; `dns` is not part of evaluated models.**
+> - **Validation & Holdout Status:** GNN training is **paused after GATv2 Epoch 2**. Checkpoint selection used **Validation Red Team labels (`266` matched positives)** via `recall_at_100`. **No GNN Test-partition evaluation (`[1036800, 1296000)`) has been performed.**
+> - **Modest recall & chain limits:** Absolute Validation recall remains modest and unmatched authentication rows are never assumed benign negatives. Reconstructed attack chains are **`correlative_candidate_only`** (`is_confirmed_lateral_movement=false`), and **no experimentally validated multi-hop attack-chain detection accuracy, early-detection performance, or multimodal fusion results exist.**
 
 ---
 
-## 3. Associated Research Hypotheses
+## 2. Final Approved Core Contributions
 
-Validation of the contribution claims directly tests four foundational research hypotheses:
-- **H1 (Relational Evidence)**: Relational Graph Neural Network models capture topological and credential-traversal patterns that cannot be detected by isolated tabular behavioral anomaly baselines.
-- **H2 (Multimodal Value)**: Combining authentication, process, and network flow modalities yields superior lateral movement detection compared to single-modality detectors.
-- **H3 (Temporal Early Detection)**: Temporal behavioral and relational graph modeling reduces detection latency and identifies lateral movement activity at early compromise fan-out breadth.
-- **H4 (Hybrid Complementarity)**: Late fusion of behavioral baselines and relational graph models optimizes the precision-recall trade-off under extreme class imbalance.
+| # | Approved Contribution | Implemented Components | Observed Status & Evaluation Limitations |
+|---:|---|---|---|
+| **1** | **Causal temporal heterogeneous graph learning using GraphSAGE and GATv2.** | A10 `USER`/`HOST` graph (`R1`, `R2`, `R3` and explicit reverses `R1_rev`, `R2_rev`, `R3_rev`), Train-fitted `EdgeFeatureStandardizer`, deterministic causal CSR `HeteroNeighborSampler` (`last_seen < t`), score-before-update training/inference, `HeteroGraphSAGE`, `HeteroGAT` (`GATv2Conv`), and `TripartiteEventScoringHead`. | **Implemented & trained on D4 Train (`[0, 691200)`) through GraphSAGE Ep1 and GATv2 Ep2.** Authentication `LogOn` only; flows/process fusion deferred; further training paused; D4 Test (`[1036800, 1296000)`) unevaluated. |
+| **2** | **Event-level anomaly ranking using graph-based detection and behavioural baselines.** | Streaming `StreamingPartitionEvaluator` with deterministic `SortKey6` tie-breaking, D4 daily `Recall@K` (`50, 100, 500, 1000`) and global `MRR`, classical baselines (`FirstSeenEdge`, `IsolationForest`, `OneClassSVM` on `20,000`-row Train subsample), `TemporalInferenceEngine`, and daily `TopKAlertBuffer`. | **Evaluated strictly on D4 Validation (`27,936,638` `LogOn` rows, `266` matched positives).** Baselines achieved `0/266` at `R@50..1000` (`MRR <= 0.000147`); `GraphSAGE Ep1` reached `R@100=0.0113`, `R@1000=0.1654`, `MRR=0.000415`; `GATv2 Ep1` reached `R@1000=0.2256`, `MRR=0.000582`; `GATv2 Ep2` reached `R@50=0.0075`, `R@100=0.0188`, `R@500=0.1353`, `R@1000=0.1729`, `MRR=0.000725`. Absolute recall remains modest; zero GNN Test evaluation; PR-AUC/FPR prohibited without negative labels. |
+| **3** | **Temporal attack-chain reconstruction and analyst-facing explanations, with clearly stated evaluation limitations.** | Offline `graphsentinel` 7-command CLI, pre-update `CausalSubgraphExtractor`, non-causal `GATAttentionExtractor` (`score_invariance_verified` separate from `recomputed_score_parity_status="not_verified"`), replay coverage indicators (`coverage_verified` / `coverage_assumed` / `coverage_incomplete`), conservative low-confidence ATT&CK mapping (`T1078`, `T1021`), `AttackChainReconstructor` (`correlative_candidate_only`), read-only local SOC dashboard, and synthetic pre-Test demonstration banner. | **Implemented & verified via automated regression suite (`619 passed, 1 skipped` in Ph 9.5 M3).** Attack chains do **not** establish confirmed lateral movement, and **no experimentally validated multi-hop detection accuracy or early-detection latency benchmark exists** (`0` ground-truth chains $\ge 2$ hops in LANL Red Team data). |
+
+---
+
+## 3. Historical Phase 0–3 Traceability Mapping *(Preserved Context)*
+
+*(Preserves original Phase 0–3 prospective claim IDs `N1–N6` and hypotheses `H1–H4` alongside realized outcomes.)*
+
+| ID | Prospective Phase 0–3 Claim | Mapping to Realized & Deferred Scope | Status |
+| :--- | :--- | :--- | :--- |
+| **N1** | **Authentication & Multimodal Ingestion Foundation** | `auth`/`flows`/`proc`/`dns` chunked validation implemented (`scripts/validate_data.py`); downstream A10 graph consumes `auth` (`LogOn`) only (Contribution 1); `flows`/`proc` modeling deferred. | **Partial (`auth`-only Graph Implemented; Multimodal Deferred)** |
+| **N2** | **Hybrid Multimodal Evidence Fusion** | `src/graphsentinel/fusion/__init__.py` remains a placeholder stub. No multimodal or process fusion model has been implemented or benchmarked. | **Deferred (Not Implemented)** |
+| **N3** | **Controlled Behavioral vs. Relational Validation Comparison** | Realized on D4 Validation as Contribution 2 (`MRR` and `Recall@K` comparisons above). Training paused after Ep2; Test unevaluated; modest Validation recall. | **Evaluated on D4 Val Only (Paused / Modest Recall / Test Unevaluated)** |
+| **N4** | **Early-Detection Latency & Fan-Out Evaluation** | Hop-index metric dropped (`Decision D2`: `0` chains $\ge 2$ hops). Episode latency and fan-out breadth remain **deferred / uncomputed**. | **Deferred (Hop Index Dropped)** |
+| **N5** | **Systematic Modality Ablations** | Authentication-only benchmarks executed; `flows` and `proc` feature/graph pipelines and cross-modality ablations are **not implemented**. | **Deferred (`auth`-Only Executed)** |
+| **N6** | **Reproducible, Leak-Free Pipeline & Analyst Tooling** | Realized as Contribution 3 (Phase 7.1–7.4 CLI, causal explainability, candidate chains, read-only dashboard, reproducibility runbook, and `artifact_bundle.py`). | **Implemented (Verified via Tests)** |
+
+### Original Phase 0–3 Hypotheses (`H1–H4`) Status
+- **H1 (Relational Evidence on Authentication Telemetry):** *Partially supported on D4 Validation, with caveats.* Temporal A10 `HeteroGraphSAGE` and `HeteroGAT` ranked more known Validation positives within daily top-K budgets than tabular/heuristic `auth` baselines (`0/266` for `FirstSeenEdge`/`IF`/`OC-SVM` vs up to `60/266` at `R@1000` for `GATv2 Ep1`), but absolute recall remains modest and **GNN Test holdout generalizability is unverified**.
+- **H2 (Multimodal Value):** **Untested / Deferred** (`flows`/`proc` fusion not implemented).
+- **H3 (Temporal Early Detection):** **Untested / Deferred** (episode latency and fan-out breadth not measured; hop index dropped).
+- **H4 (Hybrid Complementarity):** **Untested / Deferred** (late fusion unimplemented; PR-AUC prohibited without verified negative labels).

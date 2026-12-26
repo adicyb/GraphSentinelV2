@@ -5,23 +5,38 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "graphsentinel"
 version = "0.0.0"
-description = "An Open, Multimodal Graph Neural Network Framework for Lateral Movement Detection in Enterprise Networks"
+description = "Temporal Heterogeneous Graph Neural Network Framework for Authentication Lateral Movement Analysis"
 readme = "README.md"
-# [TO VERIFY against PyTorch/PyG compatibility]
 requires-python = ">=3.10"
 authors = [
     { name = "adicyb" }
 ]
-# Dependencies left empty; package versions are pinned only after Phase 0 environment audit
-dependencies = []
+# Portable runtime dependencies; exact CUDA 13.2 research-host versions are recorded in requirements-lock.txt.
+dependencies = [
+    "torch>=2.10",
+    "torch-geometric>=2.6",
+    "numpy>=2.0",
+    "scikit-learn>=1.5",
+    "pyyaml>=6.0",
+    "jinja2>=3.1",
+    "psutil>=7.0",
+]
 
 [project.optional-dependencies]
 dev = [
-    # Dev tooling versions to be pinned following environment verification [TBD]
+    "pytest>=8.0",
+    "ruff>=0.15",
 ]
+
+[project.scripts]
+graphsentinel = "graphsentinel.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"graphsentinel.dashboard" = ["templates/*.html"]
+"graphsentinel.graph" = ["_native_csr.cpp"]
 
 [tool.ruff]
 line-length = 100

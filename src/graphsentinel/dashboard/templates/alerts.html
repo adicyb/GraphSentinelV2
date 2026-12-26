@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Alert Explorer</h1>
+    <div class="subtitle">
+      Server-side filtered and paginated authentication alerts. Blue column headers denote observed telemetry; amber headers denote inferred GNN model outputs.
+    </div>
+  </div>
+  <div class="pill">{{ result.total_matching }} matching / {{ total_loaded }} loaded</div>
+</div>
+
+<section class="card">
+  <div class="card-title">
+    <span>Search &amp; Filter Alerts (GET Read-Only Query)</span>
+    <a href="/alerts">Reset Filters</a>
+  </div>
+  <form method="get" action="/alerts" class="filters-form">
+    <div class="field">
+      <label for="f-search">Entity / Event / Auth Search</label>
+      <input
+        id="f-search"
+        type="text"
+        name="search"
+        value="{{ result.query.search }}"
+        placeholder="user, host, event_id..."
+      />
+    </div>
+    <div class="field">
+      <label for="f-day">Day</label>
+      <select id="f-day" name="day">
+        <option value="">All Days</option>
+        {% for d in available_days %}
+        <option value="{{ d }}" {{ "selected" if result.query.day == d else "" }}>Day {{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-k">Daily Top-K Budget</label>
+      <select id="f-k" name="k">
+        <option value="">All Budgets</option>
+        {% for kval in allowed_budgets %}
+        <option value="{{ kval }}" {{ "selected" if result.query.k == kval else "" }}>Top-{{ kval }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-min-score">Min Anomaly Score</label>
+      <input
+        id="f-min-score"
+        type="text"
+        name="min_score"
+        value="{{ result.query.min_score if result.query.min_score is not none else '' }}"
+        placeholder="e.g. 0.5"
+      />
+    </div>
+    <div class="field">
+      <label for="f-cold">Cold-Start Entity</label>
+      <select id="f-cold" name="cold_start">
+        <option value="any" {{ "selected" if result.query.cold_start == "any" else "" }}>Any</option>
+        <option value="yes" {{ "selected" if result.query.cold_start == "yes" else "" }}>Any Cold-Start</option>
+        <option value="user" {{ "selected" if result.query.cold_start == "user" else "" }}>Cold-Start User</option>
+        <option value="src_host" {{ "selected" if result.query.cold_start == "src_host" else "" }}>Cold-Start Src Host</option>
+        <option value="dst_host" {{ "selected" if result.query.cold_start == "dst_host" else "" }}>Cold-Start Dst Host</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-sort">Sort Order</label>
+      <select id="f-sort" name="sort">
+        <option value="rank" {{ "selected" if result.query.sort == "rank" else "" }}>Daily Rank (Day Asc, Rank Asc)</option>
+        <option value="anomaly_desc" {{ "selected" if result.query.sort == "anomaly_desc" else "" }}>Highest Anomaly Score</option>
+        <option value="time_asc" {{ "selected" if result.query.sort == "time_asc" else "" }}>Chronological (Time Asc)</option>
+        <option value="time_desc" {{ "selected" if result.query.sort == "time_desc" else "" }}>Latest First (Time Desc)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="f-page-size">Rows / Page</label>
+      <select id="f-page-size" name="page_size">
+        {% for ps in [10, 25, 50, 100] %}
+        <option value="{{ ps }}" {{ "selected" if result.page_size == ps else "" }}>{{ ps }}</option>
+        {% endfor %}
+        {% if result.page_size not in [10, 25, 50, 100] %}
+        <option value="{{ result.page_size }}" selected>{{ result.page_size }}</option>
+        {% endif %}
+      </select>
+    </div>
+    <div class="btn-row">
+      <button type="submit" class="btn btn-primary">Apply</button>
+    </div>
+  </form>
+</section>
+
+{% if total_loaded == 0 %}
+<section class="card">
+  <div class="card-title">
+    <span>No Alert Artifacts Loaded</span>
+    <span class="pill">EMPTY STATE</span>
+  </div>
+  <p>
+    No alerts have been loaded into this dashboard session. Provide <code>--alerts-jsonl</code>,
+    <code>--explanations-json</code>, or <code>--run-dir</code> when launching <code>graphsentinel dashboard</code>.
+  </p>
+  <a class="btn" href="/">Return to Overview</a>
+</section>
+{% elif result.total_matching == 0 %}
+<section class="card">
+  <div class="card-title">
+    <span>No Matching Alerts</span>
+    <span class="pill pill-warn">0 RESULTS</span>
+  </div>
+  <p>No loaded alert records match the active search or filter criteria.</p>
+  <a class="btn" href="/alerts">Clear Filters</a>
+</section>
+{% else %}
+<section class="card">
+  <div class="card-title">
+    <span>Ranked Authentication Alerts</span>
+    <span class="mono">Showing {{ result.start_item }}–{{ result.end_item }} of {{ result.total_matching }}</span>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-inferred">Rank</th>
+          <th class="col-observed">Day / Time</th>
+          <th class="col-observed">Event ID</th>
+          <th class="col-observed">User</th>
+          <th class="col-observed">Src &rarr; Dst Computer</th>
+          <th class="col-observed">Auth / Logon / Result</th>
+          <th class="col-inferred">Anomaly Score</th>
+          <th class="col-inferred">Compat Score</th>
+          <th class="col-inferred">Budgets</th>
+          <th class="col-inferred">Cold Start</th>
+          <th class="col-inferred">Model / Coverage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in result.alerts %}
+        <tr>
+          <td class="mono">#{{ a.rank }}</td>
+          <td class="mono">
+            D{{ a.day_index }}<br />
+            <span class="subtitle">t={{ a.time }}</span>
+          </td>
+          <td class="mono">
+            <a href="/alerts/detail?event_id={{ a.event_id | urlencode }}&amp;stream_seq={{ a.stream_seq }}">{{ a.event_id }}</a>
+            {% if a.has_explanation %}<span class="pill pill-info">EXPL</span>{% endif %}
+            {% if a.attack_chain_id %}<a class="pill pill-warn" href="/chains/{{ a.attack_chain_id | urlencode }}">{{ a.attack_chain_id }}</a>{% endif %}
+          </td>
+          <td class="mono">{{ a.src_user }}</td>
+          <td class="mono">{{ a.src_computer }} &rarr; {{ a.dst_computer }}</td>
+          <td class="mono">{{ a.auth_type }} / {{ a.logon_type }} / {{ a.result }}</td>
+          <td class="mono">{{ "%.6f"|format(a.anomaly_score) }}</td>
+          <td class="mono">{{ "%.6f"|format(a.compatibility_score) }}</td>
+          <td class="mono">
+            {% if a.in_budgets %}
+            {{ a.in_budgets | join(",") }}
+            {% else %}
+            —
+            {% endif %}
+          </td>
+          <td>
+            {% if a.any_cold_start %}
+            <span class="pill pill-warn">
+              {% if a.is_cold_start_user %}U{% endif %}{% if a.is_cold_start_src_host %}S{% endif %}{% if a.is_cold_start_dst_host %}D{% endif %}
+            </span>
+            {% else %}
+            <span class="pill">SEEN</span>
+            {% endif %}
+          </td>
+          <td class="mono">
+            {{ a.model_architecture }}<br />
+            <span class="subtitle">{{ a.coverage_verification_state or "alerts_only" }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="pagination" aria-label="Pagination Controls">
+    <div>
+      Page <strong>{{ result.page }}</strong> of <strong>{{ result.total_pages }}</strong>
+      ({{ result.page_size }} rows/page)
+    </div>
+    <div class="btn-row">
+      <a class="btn {{ 'disabled' if not result.has_prev else '' }}" href="{{ page_url(1) }}">&laquo; First</a>
+      <a class="btn {{ 'disabled' if not result.has_prev else '' }}" href="{{ page_url(result.page - 1 if result.has_prev else 1) }}">&lsaquo; Prev</a>
+      <a class="btn {{ 'disabled' if not result.has_next else '' }}" href="{{ page_url(result.page + 1 if result.has_next else result.total_pages) }}">Next &rsaquo;</a>
+      <a class="btn {{ 'disabled' if not result.has_next else '' }}" href="{{ page_url(result.total_pages) }}">Last &raquo;</a>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

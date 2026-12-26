@@ -1,26 +1,21 @@
-# GraphSentinel Dependencies
-# NOTE: Versions are deliberately not pinned here. Specific versions will be pinned
-# only after the Phase 0 environment audit confirms compatibility with host hardware
-# (Intel i5-12500H, ~14 GB RAM, NVIDIA RTX 3050 4 GB VRAM) and CUDA/PyTorch/PyG toolchains.
+# GraphSentinel Portable Runtime Dependencies
 #
-# Planned Core Libraries (Names only, no versions):
-# - torch
-# - torchvision
-# - torchaudio
-# - torch-geometric
-# - pyg-lib
-# - torch-scatter
-# - torch-sparse
-# - scikit-learn
-# - networkx
-# - pandas
-# - polars
-# - pyarrow
-# - pydantic
-# - pyyaml
-# - rich
-# - typer
+# Use this file (or `pip install -e .`) for general CPU or host-appropriate PyTorch setups.
+# For the exact Linux + CUDA 13.2 package snapshot used in reported research experiments
+# (Python 3.12, torch==2.15.0+cu132, torch-geometric==2.8.1), inspect `requirements-lock.txt`
+# rather than treating that platform-specific lockfile as the default install path.
 #
-# Planned Development & Testing Libraries:
-# - pytest
-# - ruff
+# Optional PyG C++ extensions (`pyg-lib`, `torch-sparse`) are NOT required because
+# GraphSentinel uses its custom causal CSR `HeteroNeighborSampler`.
+
+torch>=2.10
+torch-geometric>=2.6
+numpy>=2.0
+scikit-learn>=1.5
+pyyaml>=6.0
+jinja2>=3.1
+psutil>=7.0
+
+# Development & verification tools (also declared via `graphsentinel[dev]`):
+# pytest>=8.0
+# ruff>=0.15

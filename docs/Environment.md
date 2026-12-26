@@ -1,7 +1,7 @@
 # Environment Specification
 
 **Status**: ACTIVE  
-**Last Updated**: 2026-10-29  
+**Last Updated**: 2026-12-26  
 **Purpose**: Document the operating system baseline, isolated Python 3.12 project environment, installed core dependencies, and exact reproduction instructions.
 
 ---
@@ -26,73 +26,78 @@
 
 ---
 
-## 3. Installed Packages and Pinned Versions
+## 3. Active Runtime Dependencies & Installed Workstation Snapshot
 
-The core non-deep-learning dependencies and their transitives installed in `.venv` (mirrored from `requirements-lock.txt`):
+The table below lists the installed versions observed in `.venv` alongside the declared portable minimum bounds in [pyproject.toml](../pyproject.toml) and [requirements.txt](../requirements.txt). **Installed `.venv` versions reflect the verified local workstation snapshot (`requirements-lock.txt` + active Phase 7.4 runtime dependencies `jinja2` and `psutil`), NOT universal pinned requirements** — portable installations satisfy the minimum version bounds only.
 
-| Package Name | Installed Version |
-| :--- | :--- |
-| `annotated-types` | `0.8.0` |
-| `cloudpickle` | `3.1.2` |
-| `contourpy` | `1.4.0` |
-| `coverage` | `7.17.0` |
-| `cycler` | `0.12.1` |
-| `fonttools` | `4.68.0` |
-| `iniconfig` | `2.3.1` |
-| `joblib` | `1.6.0` |
-| `kiwisolver` | `1.5.1` |
-| `matplotlib` | `3.11.2` |
-| `narwhals` | `2.28.0` |
-| `networkx` | `3.7` |
-| `numpy` | `2.5.4` |
-| `packaging` | `26.3` |
-| `pandas` | `3.1.0` |
-| `pillow` | `13.0.0` |
-| `pluggy` | `1.7.0` |
-| `pydantic` | `2.14.1` |
-| `pydantic-core` | `2.50.1` |
-| `pygments` | `2.21.0` |
-| `pyparsing` | `3.3.3` |
-| `pytest` | `9.2.0` |
-| `pytest-cov` | `7.1.0` |
-| `python-dateutil` | `3.0.0` |
-| `pyyaml` | `6.0.3` |
-| `ruff` | `0.17.3` |
-| `scikit-learn` | `1.9.1` |
-| `scipy` | `1.18.1` |
-| `six` | `1.17.0` |
-| `threadpoolctl` | `3.7.0` |
-| `typing-extensions` | `4.16.0` |
-| `typing-inspection` | `0.4.4` |
-| `tzdata` | `2026.6` |
+| Package Name | Installed Version (`.venv` Snapshot) | Portable Minimum (`pyproject.toml` / `requirements.txt`) |
+| :--- | :--- | :--- |
+| `annotated-types` | `0.8.0` | `—` *(transitive)* |
+| `cloudpickle` | `3.1.2` | `—` *(transitive)* |
+| `contourpy` | `1.4.0` | `—` *(plotting / transitive)* |
+| `coverage` | `7.17.0` | `—` *(dev / reporting)* |
+| `cycler` | `0.12.1` | `—` *(plotting / transitive)* |
+| `fonttools` | `4.68.0` | `—` *(plotting / transitive)* |
+| `iniconfig` | `2.3.1` | `—` *(transitive)* |
+| `jinja2` | `3.1.6` | `>=3.1` *(active runtime; dashboard)* |
+| `joblib` | `1.6.0` | `—` *(transitive)* |
+| `kiwisolver` | `1.5.1` | `—` *(plotting / transitive)* |
+| `matplotlib` | `3.11.2` | `—` *(optional analysis scripts)* |
+| `narwhals` | `2.28.0` | `—` *(transitive)* |
+| `networkx` | `3.7` | `—` *(transitive / graph diagnostics)* |
+| `numpy` | `2.5.4` | `>=2.0` *(active runtime)* |
+| `packaging` | `26.3` | `—` *(transitive)* |
+| `pandas` | `3.1.0` | `—` *(optional analysis scripts)* |
+| `pillow` | `13.0.0` | `—` *(transitive)* |
+| `pluggy` | `1.7.0` | `—` *(transitive)* |
+| `psutil` | `7.2.2` | `>=7.0` *(active runtime; memory provenance)* |
+| `pydantic` | `2.14.1` | `—` *(transitive)* |
+| `pydantic-core` | `2.50.1` | `—` *(transitive)* |
+| `pygments` | `2.21.0` | `—` *(transitive)* |
+| `pyparsing` | `3.3.3` | `—` *(transitive)* |
+| `pytest` | `9.2.0` | `>=8.0` *(`[project.optional-dependencies] dev`)* |
+| `pytest-cov` | `7.1.0` | `—` *(optional coverage plugin)* |
+| `python-dateutil` | `3.0.0` | `—` *(transitive)* |
+| `pyyaml` | `6.0.3` | `>=6.0` *(active runtime; configs)* |
+| `ruff` | `0.17.3` | `>=0.15` *(`[project.optional-dependencies] dev`)* |
+| `scikit-learn` | `1.9.1` | `>=1.5` *(active runtime; baselines)* |
+| `scipy` | `1.18.1` | `—` *(transitive)* |
+| `six` | `1.17.0` | `—` *(transitive)* |
+| `threadpoolctl` | `3.7.0` | `—` *(transitive)* |
+| `typing-extensions` | `4.16.0` | `—` *(transitive)* |
+| `typing-inspection` | `0.4.4` | `—` *(transitive)* |
+| `tzdata` | `2026.6` | `—` *(transitive)* |
 
 ---
 
 ## 4. Environment Reproduction Commands
 
-To recreate this virtual environment from scratch:
+For portable CPU or host-appropriate PyTorch setups using [pyproject.toml](../pyproject.toml) and [requirements.txt](../requirements.txt):
 
 ```bash
 # 1. Create the isolated Python 3.12 virtual environment
 uv venv --python 3.12 .venv
 
-# 2. Install pinned dependencies from the lock file
-uv pip install --python .venv/bin/python -r requirements-lock.txt
+# 2. Development installation (editable GraphSentinel package + runtime + pytest/ruff dev tools)
+uv pip install --python .venv/bin/python -e ".[dev]"
 ```
 
-Alternatively, to install direct core dependencies directly without the lock file:
+*(When `.venv` is activated, `uv pip install -e ".[dev]"` works directly. For a **runtime-only** installation without development tools, run `uv pip install --python .venv/bin/python -r requirements.txt` or `uv pip install --python .venv/bin/python -e .`.)*
+
+To reproduce the exact archived Linux + CUDA 13.2 research workstation package versions instead:
 ```bash
-uv pip install --python .venv/bin/python numpy pandas scipy scikit-learn networkx pydantic pyyaml joblib matplotlib pytest pytest-cov ruff
+uv pip install --python .venv/bin/python -r requirements-lock.txt
+uv pip install --python .venv/bin/python --no-deps -e .
 ```
 
 ---
 
-## 5. Deep Learning and Graph Stack (Installed 2026-10-29)
+## 5. Deep Learning and Graph Stack (Installed Snapshot)
 
-- **PyTorch**: `2.15.0+cu132`
-- **PyTorch Geometric**: `2.8.1`
+- **PyTorch**: `2.15.0+cu132` *(portable minimum in `pyproject.toml` / `requirements.txt`: `torch>=2.10`)*
+- **PyTorch Geometric**: `2.8.1` *(portable minimum in `pyproject.toml` / `requirements.txt`: `torch-geometric>=2.6`)*
 - **torch.version.cuda**: `13.2`
 - **NVIDIA Driver Version**: `595.99.02` (GPU: NVIDIA GeForce RTX 3050 Laptop GPU, 4096 MiB)
-- **Not yet installed**: Streamlit, Plotly (pending UI phase)
-- **Deferred sampling extensions**: `pyg-lib`, `torch-sparse` (deferred until needed)
+- **Dashboard Stack (Phase 7.4)**: Python standard library `http.server` + `Jinja2` (`3.1.6`, portable minimum `>=3.1`), rendered locally over `127.0.0.1` (no Streamlit or Plotly dependencies)
+- **Deferred sampling extensions**: `pyg-lib`, `torch-sparse` (not required; custom causal CSR `HeteroNeighborSampler` is used)
 

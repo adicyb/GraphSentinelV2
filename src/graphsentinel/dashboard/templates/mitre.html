@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>MITRE ATT&amp;CK Candidate Mapping</h1>
+    <div class="subtitle">
+      Conservative evidence-first mapping from LANL authentication telemetry; clearly separates low-confidence candidates from unsupported techniques.
+    </div>
+  </div>
+  <span class="pill pill-warn">CANDIDATES ONLY · NEVER CONFIRMED</span>
+</div>
+
+<div class="banner banner-warn">
+  <strong>Conservative Telemetry Policy (<span class="mono">is_confirmed_attack_technique = false</span>):</strong>
+  LANL authentication records cannot prove credential compromise, remote protocol identity, process execution, or lateral movement intent.
+</div>
+
+{% if mitre_view.availability_status in ("unavailable_no_artifacts", "unavailable_alerts_only") %}
+<section class="card">
+  <div class="card-title">
+    <span>Candidate MITRE Mappings Unavailable</span>
+    <span class="pill pill-warn">{{ mitre_view.availability_status | upper }}</span>
+  </div>
+  <p>{{ mitre_view.reason }}</p>
+</section>
+{% elif mitre_view.availability_status == "no_findings" %}
+<section class="card">
+  <div class="card-title">
+    <span>No Candidate Techniques Matched</span>
+    <span class="pill pill-info">NO FINDINGS ({{ mitre_view.explained_alert_count }} EXPLAINED)</span>
+  </div>
+  <p>{{ mitre_view.reason }}</p>
+</section>
+{% else %}
+<section class="card">
+  <div class="card-title">
+    <span>Observed Candidate Hypotheses ({{ mitre_view.explained_alert_count }} Explained Alert(s))</span>
+    <span class="pill pill-warn">LOW CONFIDENCE CANDIDATES</span>
+  </div>
+
+  {% for grp in mitre_view.candidate_groups %}
+  <div class="card" style="margin-bottom: 14px;">
+    <div class="card-title">
+      <span>{{ grp.technique_id }} · {{ grp.name }} ({{ grp.tactic }})</span>
+      <span class="pill pill-warn">status={{ grp.status }} · confidence={{ grp.confidence }} · {{ grp.occurrences | length }} alert(s)</span>
+    </div>
+    <div class="kpi-label">Technique Limitations</div>
+    <ul class="notice-list">
+      {% for lim in grp.limitations %}
+      <li>{{ lim }}</li>
+      {% endfor %}
+    </ul>
+
+    <div class="table-wrap" style="margin-top: 10px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Alert</th>
+            <th>Time / Day</th>
+            <th>Route</th>
+            <th>Rank / Anomaly</th>
+            <th>Observed Evidence &amp; Rationale</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for occ in grp.occurrences %}
+          <tr>
+            <td class="mono">
+              {% if occ.stream_seq is not none and not occ.is_ambiguous_id %}
+              <a href="/alerts/detail?event_id={{ occ.event_id | urlencode }}&amp;stream_seq={{ occ.stream_seq }}">{{ occ.event_id }}</a>
+              {% else %}
+              <a href="/alerts/detail?event_id={{ occ.event_id | urlencode }}">{{ occ.event_id }}</a>
+              {% endif %}
+            </td>
+            <td class="mono">t={{ occ.time }}s (D{{ occ.day_index }})</td>
+            <td class="mono">{{ occ.src_user }} @ {{ occ.src_computer }} &rarr; {{ occ.dst_computer }}</td>
+            <td class="mono">#{{ occ.rank }} · {{ "%.4f"|format(occ.anomaly_score) }}</td>
+            <td>
+              <div>{{ occ.rationale }}</div>
+              <ul class="notice-list">
+                {% for ev_item in occ.observed_evidence %}
+                <li class="mono">{{ ev_item }}</li>
+                {% endfor %}
+              </ul>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if mitre_view.insufficient_entries %}
+<section class="card">
+  <div class="card-title">
+    <span>Techniques Evaluated With Insufficient Telemetry ({{ mitre_view.insufficient_entries | length }})</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Technique</th>
+          <th>Alert</th>
+          <th>Insufficient Telemetry Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ins in mitre_view.insufficient_entries %}
+        <tr>
+          <td class="mono">{{ ins.get("technique_id") }} · {{ ins.get("name") }}</td>
+          <td class="mono">
+            {% if ins.get("stream_seq") is not none and not ins.get("is_ambiguous_id") %}
+            <a href="/alerts/detail?event_id={{ ins.get('event_id') | urlencode }}&amp;stream_seq={{ ins.get('stream_seq') }}">{{ ins.get("event_id") }}</a>
+            {% else %}
+            <a href="/alerts/detail?event_id={{ ins.get('event_id') | urlencode }}">{{ ins.get("event_id") }}</a>
+            {% if ins.get("is_ambiguous_id") %}<span class="pill pill-warn">DISAMBIGUATE</span>{% endif %}
+            {% endif %}
+          </td>
+          <td>{{ ins.get("reason") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-title">
+    <span>Techniques Unsupported by LANL Authentication Telemetry (Policy Reference)</span>
+    <span class="pill">UNSUPPORTED</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Technique / Tactic</th>
+          <th>Why Unsupported by Auth Telemetry</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in mitre_view.unsupported_techniques %}
+        <tr>
+          <td class="mono">{{ u.get("technique_id") }}</td>
+          <td>{{ u.get("name") }} (<span class="mono">{{ u.get("tactic") }}</span>)</td>
+          <td>{{ u.get("reason") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

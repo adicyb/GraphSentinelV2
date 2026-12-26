@@ -1,56 +1,47 @@
 # System Architecture Diagram
 
-This diagram illustrates the layered end-to-end architecture of GraphSentinel. Raw telemetry streams flow through ingestion, validation, and schema normalization into feature engineering and dynamic graph construction. In the modeling tier, behavioral and relational graph models operate in parallel, feeding into the evidence fusion and attack-chain correlation engine, which surfaces detections to analyst interfaces. Crucially, Red Team ground truth labels enter **exclusively** into the evaluation pipeline via a visibly isolated path, ensuring complete separation from feature extraction, graph construction, and model inference.
+This diagram illustrates the **implemented authentication-only GraphSentinel architecture** alongside validation-only telemetry parsers and deferred multimodal fusion. Raw `auth` streams flow through canonical normalization (`AuthEvent`), 35D behavioral extraction (for classical baselines), and the frozen A10 `USER`/`HOST` temporal CSR graph (`HeteroGraphSAGE` / `HeteroGAT`). Trained GNN checkpoints drive causal inference (`TemporalInferenceEngine`), explainability (`AlertExplainer`), `correlative_candidate_only` chains (`AttackChainReconstructor`), the 7-command CLI, and the read-only localhost analyst dashboard. Isolated Red Team labels enter **exclusively** into `StreamingPartitionEvaluator`, which outputs `Recall@K` and `MRR` on Validation (with D4 Test quarantined/unevaluated and PR-AUC/FPR prohibited).
 
 ```mermaid
 flowchart TD
     subgraph Raw_Telemetry["Raw Telemetry Sources"]
-        AUTH["Authentication Logs (auth)"]
-        FLOWS["Network Flow Records (flows)"]
-        PROC["Process Events (proc)"]
-        REDTEAM["Red Team Compromise Labels (redteam)"]
+        AUTH["Authentication Logs (auth - Active Pipeline)"]
+        FLOWS["Network Flows / Proc / DNS (Ingestion Validation Only)"]
+        REDTEAM["Red Team Ground Truth (Isolated Evaluation Only)"]
     end
 
-    subgraph Ingestion_Layer["Ingestion & Validation Tier"]
-        INGEST["Chunked Stream Ingestion & Parsing"]
-        VALIDATE["Data Integrity & Schema Validation"]
+    subgraph Ingestion_Layer["Ingestion & Canonical Tier"]
+        INGEST["Chunked Stream Ingestion (ingestion/lanl/)"]
+        NORM["Canonical Schemas (AuthEvent, EntityRef)"]
     end
 
-    subgraph Schema_Layer["Canonical Representation"]
-        NORM["Schema Normalization (SecurityEvent)"]
+    subgraph Feature_Graph_Layer["Representation Engineering Tier (Auth Only)"]
+        BEHAV_FEAT["35D Auth Behavioral Features (features/)"]
+        GRAPH_BUILD["A10 USER/HOST Temporal CSR Graph (graph/)"]
     end
 
-    subgraph Feature_Graph_Layer["Representation Engineering Tier"]
-        BEHAV_FEAT["Tabular Behavioral Features"]
-        GRAPH_BUILD["Heterogeneous Temporal Graph Builder"]
+    subgraph Model_Layer["Modeling & Inference Tier"]
+        BASE_MODELS["Baselines (FirstSeenEdge / IF / OC-SVM)"]
+        GNN_MODELS["A10 GNNs (HeteroGraphSAGE / HeteroGAT, paused Ep2)"]
+        INFER["Causal Inference Engine (detection/inference.py)"]
+        FUSION["fusion/__init__.py (Deferred Multimodal Stub - Inactive)"]
     end
 
-    subgraph Model_Layer["Modeling Tier"]
-        BASE_MODELS["Behavioral Baselines (Isolation Forest / One-Class SVM)"]
-        GNN_MODELS["Relational Graph Models (GraphSAGE / GAT)"]
-    end
-
-    subgraph Fusion_Layer["Inference & Reasoning Tier"]
-        FUSION["Evidence Fusion (Late Fusion & Missing Modality Masking)"]
-        CHAIN["Attack-Chain Correlation & Path Tracing"]
-        EXPLAIN["Subgraph Explainability & Analyst Summaries"]
-    end
-
-    subgraph Interface_Layer["Analyst Interfaces"]
-        CLI["CLI Timeline Replay"]
-        DASH["Analyst Dashboard"]
+    subgraph Analyst_Layer["Explainability, Chains & Interfaces (Phases 7.1-7.4)"]
+        EXPLAIN["Causal Subgraphs, GAT Attention & Candidate MITRE"]
+        CHAIN["Correlative Candidate Chains (Not Confirmed LM)"]
+        CLI["7-Command CLI (src/graphsentinel/cli.py)"]
+        DASH["Read-Only Localhost Dashboard (dashboard/)"]
     end
 
     subgraph Eval_Layer["Evaluation Pipeline (Isolated)"]
-        EVAL["Chronological Leak-Free Evaluation Harness"]
-        METRICS["PR-AUC, Latency & Ablation Metrics"]
+        EVAL["StreamingPartitionEvaluator (Validation Executed; Test Untouched)"]
+        METRICS["Daily Recall@K (50..1000) & Global MRR (No PR-AUC / FPR / Latency)"]
     end
 
     AUTH --> INGEST
     FLOWS --> INGEST
-    PROC --> INGEST
-    INGEST --> VALIDATE
-    VALIDATE --> NORM
+    INGEST --> NORM
 
     NORM --> BEHAV_FEAT
     NORM --> GRAPH_BUILD
@@ -58,19 +49,18 @@ flowchart TD
     BEHAV_FEAT --> BASE_MODELS
     GRAPH_BUILD --> GNN_MODELS
 
-    BASE_MODELS --> FUSION
-    GNN_MODELS --> FUSION
-
-    FUSION --> CHAIN
-    CHAIN --> EXPLAIN
-    EXPLAIN --> CLI
+    GNN_MODELS --> INFER
+    BASE_MODELS --> EVAL
+    GNN_MODELS --> EVAL
+    INFER --> EXPLAIN
+    INFER --> CHAIN
+    INFER --> CLI
     EXPLAIN --> DASH
-
-    %% Detection Scores to Evaluation
-    FUSION --> EVAL
-    CHAIN --> EVAL
+    CHAIN --> DASH
+    CLI --> DASH
     EVAL --> METRICS
 
-    %% Ground truth STRICTLY to Evaluation via isolated dashed flow
     REDTEAM -.->|Sparse Partial Labels ONLY| EVAL
+    BASE_MODELS -.->|Deferred| FUSION
+    GNN_MODELS -.->|Deferred| FUSION
 ```

@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Correlative Attack-Chain Explorer</h1>
+    <div class="subtitle">
+      Chronological correlation components built from entity overlaps (shared user, host pivot candidate, shared src/dst host).
+    </div>
+  </div>
+  <span class="pill pill-warn">CORRELATIVE_CANDIDATE_ONLY</span>
+</div>
+
+<div class="banner banner-warn">
+  <strong>Non-Confirmation Guarantee (<span class="mono">is_confirmed_lateral_movement = false</span>):</strong>
+  Attack chains reflect purely temporal/entity proximity across scored alerts and do <strong>not</strong> constitute confirmed lateral movement.
+</div>
+
+{% if chain_view.availability_status != "available" %}
+<section class="card">
+  <div class="card-title">
+    <span>
+      {% if chain_view.availability_status == "no_findings" %}
+      No Correlative Attack Chains Formed
+      {% else %}
+      Attack Chains Unavailable
+      {% endif %}
+    </span>
+    <span class="pill {{ 'pill-info' if chain_view.availability_status == 'no_findings' else 'pill-warn' }}">
+      {{ chain_view.availability_status | upper }}
+    </span>
+  </div>
+  <p>{{ chain_view.reason }}</p>
+  <a class="btn" href="/alerts">Return to Alert Explorer</a>
+</section>
+{% else %}
+<section class="card">
+  <div class="card-title">
+    <span>Filter &amp; Sort Correlative Chains (GET Read-Only Query)</span>
+    <span class="pill">{{ chain_view.total_matching }} matching / {{ chain_view.total_loaded }} loaded</span>
+  </div>
+  <form method="get" action="/chains" class="filters-form">
+    <div class="field">
+      <label for="c-search">Chain / Entity / Event Search</label>
+      <input
+        id="c-search"
+        type="text"
+        name="search"
+        value="{{ chain_view.query.search }}"
+        placeholder="chain_id, user, host, event_id..."
+      />
+    </div>
+    <div class="field">
+      <label for="c-link-type">Correlation Link Type</label>
+      <select id="c-link-type" name="link_type">
+        <option value="any" {{ "selected" if chain_view.query.link_type == "any" else "" }}>All Link Types</option>
+        {% for lt in chain_view.available_link_types %}
+        <option value="{{ lt }}" {{ "selected" if chain_view.query.link_type.lower() == lt.lower() else "" }}>{{ lt }}</option>
+        {% endfor %}
+        {% if chain_view.query.link_type.lower() != "any" and chain_view.query.link_type not in chain_view.available_link_types %}
+        <option value="{{ chain_view.query.link_type }}" selected>{{ chain_view.query.link_type }}</option>
+        {% endif %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="c-min-events">Min Events</label>
+      <input
+        id="c-min-events"
+        type="text"
+        name="min_events"
+        value="{{ chain_view.query.min_events if chain_view.query.min_events is not none else '' }}"
+        placeholder="e.g. 2"
+      />
+    </div>
+    <div class="field">
+      <label for="c-sort">Sort Order</label>
+      <select id="c-sort" name="sort">
+        <option value="length_desc" {{ "selected" if chain_view.query.sort == "length_desc" else "" }}>Most Events (Length Desc)</option>
+        <option value="length_asc" {{ "selected" if chain_view.query.sort == "length_asc" else "" }}>Fewest Events (Length Asc)</option>
+        <option value="time_asc" {{ "selected" if chain_view.query.sort == "time_asc" else "" }}>Chronological (Time Asc)</option>
+        <option value="time_desc" {{ "selected" if chain_view.query.sort == "time_desc" else "" }}>Latest Start (Time Desc)</option>
+        <option value="span_desc" {{ "selected" if chain_view.query.sort == "span_desc" else "" }}>Longest Duration</option>
+        <option value="chain_id_asc" {{ "selected" if chain_view.query.sort == "chain_id_asc" else "" }}>Chain ID (A-Z)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="c-page-size">Chains / Page</label>
+      <select id="c-page-size" name="page_size">
+        {% for ps in [10, 25, 50, 100] %}
+        <option value="{{ ps }}" {{ "selected" if chain_view.page_size == ps else "" }}>{{ ps }}</option>
+        {% endfor %}
+        {% if chain_view.page_size not in [10, 25, 50, 100] %}
+        <option value="{{ chain_view.page_size }}" selected>{{ chain_view.page_size }}</option>
+        {% endif %}
+      </select>
+    </div>
+    <div class="btn-row">
+      <button type="submit" class="btn btn-primary">Apply</button>
+      <a href="/chains" class="btn">Reset</a>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-title">
+    <span>Loaded Correlative Chains (Showing {{ chain_view.start_item }}–{{ chain_view.end_item }} of {{ chain_view.total_matching }})</span>
+    <span class="pill pill-warn">correlative_candidate_only</span>
+  </div>
+  {% if not chain_view.chains %}
+  <p class="subtitle">No candidate attack chains match the active filters. <a href="/chains">Reset filters</a>.</p>
+  {% else %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Chain ID</th>
+          <th>Confirmation Status</th>
+          <th>Window (Duration)</th>
+          <th>Events</th>
+          <th>Link Types</th>
+          <th>Users</th>
+          <th>Hosts</th>
+          <th>Score Range (Min..Max)</th>
+          <th>R1 Novelty Summary</th>
+          <th>Inspect</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in chain_view.chains %}
+        <tr>
+          <td class="mono"><a href="/chains/{{ c.chain_id | urlencode }}">{{ c.chain_id }}</a></td>
+          <td><span class="pill pill-warn">{{ c.confirmation_status }} (confirmed={{ c.is_confirmed_lateral_movement }})</span></td>
+          <td class="mono">{{ c.start_time }}–{{ c.end_time }}s ({{ c.duration_seconds }}s)</td>
+          <td class="mono">{{ c.event_count }}</td>
+          <td class="mono">{{ c.link_types | join(", ") if c.link_types else "—" }}</td>
+          <td class="mono">{{ c.unique_users | join(", ") }}</td>
+          <td class="mono">{{ c.unique_hosts | join(", ") }}</td>
+          <td class="mono">{{ "%.4f"|format(c.min_anomaly_score) }}..{{ "%.4f"|format(c.max_anomaly_score) }}</td>
+          <td class="mono">
+            first={{ c.relationship_novelty_summary.get("first_seen_r1", 0) }},
+            rep={{ c.relationship_novelty_summary.get("repeated_r1", 0) }},
+            unk={{ c.relationship_novelty_summary.get("unknown_without_state", 0) }}
+          </td>
+          <td><a class="btn btn-primary" href="/chains/{{ c.chain_id | urlencode }}">View Chain</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="pagination">
+    <div>Page <span class="mono">{{ chain_view.page }}</span> of <span class="mono">{{ chain_view.total_pages }}</span></div>
+    <div class="btn-row">
+      {% if prev_url %}
+      <a class="btn" href="{{ prev_url }}">&larr; Previous</a>
+      {% else %}
+      <span class="btn disabled">&larr; Previous</span>
+      {% endif %}
+      {% if next_url %}
+      <a class="btn" href="{{ next_url }}">Next &rarr;</a>
+      {% else %}
+      <span class="btn disabled">Next &rarr;</span>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

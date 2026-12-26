@@ -1,19 +1,19 @@
 # End-to-End Pipeline Workflow
 
-This diagram outlines the 10 sequential stages of GraphSentinel's end-to-end experimental and operational pipeline. Each stage is gated by strict data validation and chronological boundaries to prevent temporal data leakage.
+This diagram outlines GraphSentinel's implemented authentication-only workflow from raw telemetry ingestion through offline inference, conservative explainability, correlative attack chains, and the read-only local dashboard, while marking deferred multimodal fusion and unevaluated Test evaluation explicitly.
 
 ```mermaid
 flowchart TD
-    S01["Step 1: Raw Telemetry Ingestion (Streaming auth, flows, proc, redteam)"]
-    S02["Step 2: Schema & Monotonicity Validation (Data integrity audits)"]
-    S03["Step 3: Canonical Event Normalization (SecurityEvent, string ports, relative time)"]
-    S04["Step 4: Chronological Splitting (Train / Validation / Test temporal cutoffs)"]
-    S05["Step 5: Feature & Graph Construction (Tabular behavioral profiles & PyG graphs)"]
-    S06["Step 6: Baseline Behavioral Modeling (Fit Isolation Forest / One-Class SVM on Train)"]
-    S07["Step 7: Relational GNN Learning (Train GraphSAGE / GAT link prediction on Train)"]
-    S08["Step 8: Evidence Fusion & Calibration (Tune fusion weights & thresholds on Val)"]
-    S09["Step 9: Attack-Chain Correlation (Temporal multi-hop path tracing on detections)"]
-    S10["Step 10: Chronological Evaluation & Ablations (Evaluate Test split, PR-AUC, latency)"]
+    S01["Step 1: Streaming Telemetry Ingestion (auth active; flows/proc/dns validation-only)"]
+    S02["Step 2: Schema & Monotonicity Validation (scripts/validate_data.py)"]
+    S03["Step 3: Canonical Event Normalization (AuthEvent, string ports, relative time)"]
+    S04["Step 4: Frozen D4 Chronological Split (Train [0,691200) / Val [691200,1036800) / Test [1036800,1296000))"]
+    S05["Step 5: Representation (35D Auth Baselines & A10 USER/HOST Temporal CSR Graph + EdgeFeatureStandardizer)"]
+    S06["Step 6: Classical Auth Baselines (FirstSeenEdge / Isolation Forest / One-Class SVM 20k on Train)"]
+    S07["Step 7: Relational GNN Training (HeteroGraphSAGE / HeteroGAT on Train LogOn; paused at GATv2 Ep2)"]
+    S08["Step 8: Validation Evaluation (Recall@K 50..1000 & MRR; checkpoint selection via recall_at_100; Fusion Deferred)"]
+    S09["Step 9: Offline Causal Inference, Explainability & Correlative Candidate Chains (Phases 7.1-7.3)"]
+    S10["Step 10: 7-Command CLI & Read-Only Local Analyst Dashboard (Phase 7.2 / 7.4; Test Partition Unevaluated)"]
 
     S01 --> S02
     S02 --> S03

@@ -1,3 +1,7 @@
+# DEPRECATED (Phase 0/1 Draft — Do not use for A10/D4 runs)
+# Superseded by configs/data.yaml, configs/graphsage_train.yaml, and configs/gat_train.yaml.
+# Kept read-only with original keys preserved for historical reference only.
+#
 # GraphSentinel Default Configuration
 # Global system parameters, seed control, and cross-cutting paths.
 # All values are configuration placeholders marked [TBD] pending Phase 0 environment audit.

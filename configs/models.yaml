@@ -1,3 +1,8 @@
+# DEPRECATED (Phase 0/1 Draft — Do not use for A10/D4 runs)
+# Superseded by frozen A10/D4 configurations in configs/graphsage_train.yaml and
+# configs/gat_train.yaml (hidden_dim=64, dropout=0.1, batch_size=128, primary_metric=recall_at_100).
+# Multimodal fusion parameters remain deferred (unimplemented). Kept for reference only.
+#
 # GraphSentinel Model Architecture & Training Configuration
 # Hyperparameters for behavioral baselines, GNN models, and fusion weights.
 # All values are configuration placeholders marked [TBD] pending Phase 5/7 optimization.

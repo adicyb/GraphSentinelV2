@@ -1,12 +1,21 @@
 # Product Requirements Document (PRD)
 
-**Status**: DRAFT v0.1  
-**Purpose**: Define the product vision, user personas, problem space, functional requirements (FR-01 through FR-15), non-functional requirements, constraints, and success criteria for GraphSentinel.
+**Project Title**: GraphSentinel: Temporal Heterogeneous Graph Learning for Lateral Movement Detection and Attack-Chain Analysis in Enterprise Networks  
+**Status**: Historical Phase 0–1 Product Vision (Annotated for Final Authentication-Only Scope Alignment)  
+**Purpose**: Preserve the initial product vision, user personas, functional requirements (FR-01 through FR-15), and non-functional constraints, annotated to reflect the implemented authentication-only system and deferred scope.
+
+> [!IMPORTANT]
+> **Implemented vs. Deferred Scope Notice**
+> - **Research Question:** *Can temporal heterogeneous graph learning improve the identification and ranking of suspicious authentication activity in enterprise networks, while supporting the reconstruction and analysis of potential lateral-movement attack chains?*
+> - **Three Core Contributions:** (1) Causal temporal heterogeneous graph learning (`GraphSAGE`, `GATv2`); (2) Event-level anomaly ranking via graph-based detection and behavioural baselines; (3) Temporal attack-chain reconstruction (`correlative_candidate_only`) and analyst-facing explanations with explicit evaluation limitations.
+> - **Implemented:** LANL ingestion/validation (`auth`, `flows`, `proc`, `dns`), D4 chronological splits, 35D authentication behavioral baselines (`FirstSeenEdge`, `IsolationForest`, `OneClassSVM`), A10 temporal heterogeneous authentication (`LogOn`) graph and inductive `HeteroGraphSAGE` / `HeteroGAT` (`GATv2Conv`) models, Phase 7.1–7.4 offline inference engine, 7-command `graphsentinel` CLI, causal explainability, `correlative_candidate_only` chains, and read-only local SOC dashboard.
+> - **Deferred / Not Implemented:** Multimodal `flows`/`proc` modeling and late fusion (`FR-09`, `FR-14` cross-modality), `PROCESS`/`SERVICE` graph nodes (`FR-06`).
+> - **Methodologically Dropped / Limitations (`Evaluation_Protocol.md`):** PR-AUC, ROC-AUC, true FPR (`FR-12`), and hop-index claims (`FR-13`) are superseded by `Recall@K` (`K in {50, 100, 500, 1000}`) and `MRR`. No GNN D4 Test evaluation (`[1036800, 1296000)`), no early-detection latency benchmark, and no experimentally validated multi-hop attack-chain detection accuracy exist; Validation recall remains modest and GNN training is paused after GATv2 Epoch 2.
 
 ---
 
-## 1. Product Vision
-GraphSentinel is an open, multimodal, temporal graph-learning framework engineered to detect stealthy lateral movement across enterprise IT environments. By fusing tabular behavioral anomaly detection with relational graph neural networks over temporal telemetry streams, GraphSentinel aims to identify adversary hops with high precision and low detection latency while maintaining reproducible, leak-free evaluation integrity.
+## 1. Product Vision *(Historical Framing + Realized Scope)*
+GraphSentinel was originally scoped as a multimodal, temporal graph-learning framework for detecting enterprise lateral movement. In the delivered research implementation, evaluated detection models operate strictly on **authentication (`auth`) telemetry** under frozen Decision A10/D4 invariants, while `flows`/`proc` multimodal fusion remains deferred for future extension.
 
 ---
 
@@ -38,16 +47,16 @@ Because these authentication events and administrative sessions share identical 
 - **FR-03: Canonical Event Normalization**: The system shall map diverse input streams into a unified `SecurityEvent` data model, preserving ports as strings and recording dataset-relative timestamps without Unix epoch assumptions.
 - **FR-04: Chronological Data Partitioning**: The system shall enforce non-overlapping, strictly chronological partitioning into Train, Validation, and Test sets to prevent temporal data leakage.
 - **FR-05: Tabular Behavioral Feature Engineering**: The system shall compute historical behavioral profiles for users and hosts over configurable time windows, tracking logon frequency, failure ratios, and novel destination occurrences.
-- **FR-06: Heterogeneous Temporal Graph Construction**: The system shall dynamically construct heterogeneous graphs containing `USER`, `HOST`, `PROCESS`, and (where data supports) `SERVICE` nodes, linked by directed relational interaction edges.
-- **FR-07: Behavioral Baseline Modeling**: The system shall fit unsupervised baseline anomaly detection models (Isolation Forest and One-Class SVM) strictly on training partition behavioral representations.
-- **FR-08: Relational Graph Neural Network Modeling**: The system shall train inductive Graph Neural Network models (GraphSAGE link prediction and Graph Attention Networks) to score structural edge anomalies across communication graphs.
-- **FR-09: Multimodal Evidence Late Fusion**: The system shall combine behavioral, relational graph, and temporal anomaly scores into a composite anomaly score $S_{hybrid}$, utilizing explicit missing-modality indicator masking.
-- **FR-10: Score Calibration and Threshold Optimization**: The system shall calibrate anomaly scores and optimize classification decision thresholds exclusively on the validation split.
-- **FR-11: Temporal Attack-Chain Correlation**: The system shall cluster anomalous events occurring across temporally adjacent windows into multi-hop attack paths.
-- **FR-12: Leak-Free Evaluation Engine**: The system shall evaluate models on the test split in a single forward pass, calculating Precision-Recall AUC (PR-AUC) and ranking metrics.
-- **FR-13: Early-Detection Metric Evaluation**: The system shall compute detection latency from initial compromise; if data allows, it shall evaluate the hop index metric under an explicit feasibility gate.
-- **FR-14: Systematic Modality Ablation**: The system shall execute comparative evaluations across single-modality and multimodal configurations under identical evaluation windows.
-- **FR-15: Analyst Interface and Replay**: The system shall provide an interactive CLI timeline replay harness and a lightweight analytical dashboard for alert inspection.
+- **FR-06: Heterogeneous Temporal Graph Construction**: Implemented for A10 `USER` and `HOST` nodes (`R1`, `R2`, `R3` and reverses) over `LogOn` authentication events; `PROCESS` and `SERVICE` graph nodes are **deferred**.
+- **FR-07: Behavioral Baseline Modeling**: **Implemented** (`FirstSeenEdge`, `IsolationForest`, `OneClassSVM` fitted on Training split).
+- **FR-08: Relational Graph Neural Network Modeling**: **Implemented** (`HeteroGraphSAGE` and `HeteroGAT` / `GATv2Conv` with 192D tripartite event-scoring head on `LogOn` events; training currently paused after GATv2 Epoch 2).
+- **FR-09: Multimodal Evidence Late Fusion**: **Deferred** (`src/graphsentinel/fusion/__init__.py` remains a stub).
+- **FR-10: Operating-Point Selection**: **Implemented via predefined daily alert budgets** (`K in {50, 100, 500, 1000}`); supervised threshold/probability calibration is unsupported without verified benign negatives (`Evaluation_Protocol.md` §7.3).
+- **FR-11: Correlative Attack-Chain Reconstruction**: **Implemented as conservative candidate correlation** (`correlative_candidate_only`, `is_confirmed_lateral_movement=false` in `attack_chain/`).
+- **FR-12: Leak-Free Evaluation Engine**: **Implemented via known-positive ranking metrics** (`Recall@K`, `MRR`, and unmatched alert counts on Validation); PR-AUC, ROC-AUC, and true FPR are **mathematically prohibited** without verified benign labels. D4 Test has not been evaluated.
+- **FR-13: Early-Detection Metric Evaluation**: Hop index was **dropped** under Decision D2 (`Evaluation_Protocol.md` §8.1); episode latency / fan-out breadth evaluation across models was **not executed** in current auth-only benchmarks.
+- **FR-14: Systematic Modality Ablation**: **Deferred** (`auth`-only experiments completed; `flows`/`proc` ablations unimplemented).
+- **FR-15: Analyst Interface and Replay**: **Implemented** via `graphsentinel` 7-command CLI (`replay`, `explain`, `dashboard`, etc.) and read-only local SOC dashboard.
 
 ---
 
@@ -67,32 +76,28 @@ Because these authentication events and administrative sessions share identical 
 
 ## 6. Scope Boundaries
 
-### In-Scope (Tier 1 Implementation)
-- Ingestion and validation of LANL `auth`, `flows`, `proc`, and `redteam` datasets.
-- Tabular behavioral feature engineering and baseline models (Isolation Forest, One-Class SVM).
-- Dynamic graph construction and GraphSAGE link prediction.
-- Multimodal late-fusion engine with missing-modality indicator masks.
-- Chronological evaluation harness with PR-AUC, detection latency, and modality ablations.
-- Interactive CLI replay tool.
+### Delivered Implementation Scope
+- Ingestion and validation of LANL `auth`, `flows`, `proc`, and `dns` datasets (`evaluation/redteam_inspection.py` for Red Team ground truth).
+- Authentication behavioral baselines (`FirstSeenEdge`, `IsolationForest`, `OneClassSVM`).
+- A10 temporal heterogeneous `USER`/`HOST` graph construction, `HeteroGraphSAGE`, and `HeteroGAT` (`GATv2Conv`) training/validation pipeline.
+- Phase 7.1 causal inference engine, Phase 7.2 7-command CLI (`graphsentinel replay`, `explain`, `dashboard`, etc.), Phase 7.3 causal explainability & candidate attack chains, and Phase 7.4 read-only local analyst dashboard.
 
-### Out-of-Scope (Tier 2 / Future Extensions)
-- Real-time kernel-level endpoint sensor drivers.
-- Live streaming SIEM integration (Splunk, Elastic, Microsoft Sentinel).
-- Automated active response or host isolation agents.
-- Secondary dataset ingestion (e.g., DARPA OpTC) prior to Tier 1 validation.
-- Advanced temporal continuous-time architectures (e.g., Temporal Graph Networks - TGN).
+### Deferred / Out-of-Scope
+- Multimodal `flows` / `proc` / `dns` modeling and masked late-fusion engine (`fusion/`).
+- D4 Test evaluation (`[1036800, 1296000)` remains quarantined/unevaluated) and training beyond GATv2 Epoch 2.
+- Real-time kernel-level endpoint sensor drivers, live SIEM streaming, automated active host isolation, secondary datasets (DARPA OpTC), and TGN architectures.
 
 ---
 
 ## 7. Constraints and Assumptions
 - Telemetry timestamps represent dataset-relative seconds rather than standardized UTC epochs.
 - Network port identifiers can contain non-numeric or masked string representations and must not be coerced to standard integers.
-- Red Team annotations represent sparse, partial ground truth; unlabeled records cannot be assumed to be benign.
+- Red Team annotations represent sparse, partial positive ground truth; unmatched records are unknown rather than verified benign negatives.
 - System execution is offline and batch-oriented on pre-recorded dataset logs.
 
 ---
 
-## 8. Success Criteria
-1. Execution of end-to-end data validation, feature extraction, model training, and evaluation without encountering memory exhaustion on the specified hardware constraint.
-2. The pipeline is designed to prevent leakage across chronological splits, verified by dedicated tests (to be written).
-3. Quantifiable ablation results benchmarking individual modalities against the hybrid fusion pipeline under frozen evaluation windows.
+## 8. Realized Verification Criteria Status
+1. End-to-end validation, authentication feature extraction, baseline training, A10 GNN training through GATv2 Epoch 2, Validation evaluation, inference, and dashboard rendering executed within host commodity hardware bounds (`~14 GB` RAM, `RTX 3050 4 GB` VRAM).
+2. Chronological split isolation and Test-period runtime blocking verified via `610+` automated tests (`pytest`) and `ruff check`.
+3. Cross-modality fusion benchmarks remain deferred until multimodal `flows`/`proc` models are implemented; D4 Validation authentication comparison demonstrates higher `MRR` and `Recall@K` for GNNs than classical baselines, though absolute Validation recall remains modest and Test remains unevaluated.

@@ -1,0 +1,406 @@
+{% extends "base.html" %}
+
+{% block content %}
+{% if lookup.ambiguous %}
+<div class="page-header">
+  <div>
+    <h1>Disambiguate Duplicate Event ID</h1>
+    <div class="subtitle">
+      Multiple scored alert rows share canonical <span class="mono">event_id={{ requested_event_id }}</span>. Select the exact row by <span class="mono">stream_seq</span> and <span class="mono">rank</span>.
+    </div>
+  </div>
+  <a class="btn" href="/alerts">Back to Alerts</a>
+</div>
+
+<div class="banner banner-warn">
+  <strong>Ambiguous Event Identifier:</strong> Exact original Phase 7.1 <span class="mono">event_id</span> omits <span class="mono">stream_seq</span>. Select a specific row below rather than arbitrarily displaying one record.
+</div>
+
+<section class="card">
+  <div class="card-title">
+    <span>Matching Alert Rows ({{ lookup.matching_alerts | length }})</span>
+    <span class="pill pill-warn">AMBIGUOUS ID</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>stream_seq</th>
+          <th>line_no</th>
+          <th>Day / Time</th>
+          <th>Rank</th>
+          <th>User</th>
+          <th>Src &rarr; Dst Host</th>
+          <th>Anomaly Score</th>
+          <th>Explanation</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in lookup.matching_alerts %}
+        <tr>
+          <td class="mono">{{ m.stream_seq }}</td>
+          <td class="mono">{{ m.line_no if m.line_no is not none else "—" }}</td>
+          <td class="mono">D{{ m.day_index }} / t={{ m.time }}</td>
+          <td class="mono">#{{ m.rank }}</td>
+          <td class="mono">{{ m.src_user }}</td>
+          <td class="mono">{{ m.src_computer }} &rarr; {{ m.dst_computer }}</td>
+          <td class="mono">{{ "%.6f"|format(m.anomaly_score) }}</td>
+          <td>
+            {% if m.has_explanation %}
+            <span class="pill pill-ok">YES</span>
+            {% else %}
+            <span class="pill">UNAVAILABLE</span>
+            {% endif %}
+          </td>
+          <td>
+            <a class="btn btn-primary" href="/alerts/detail?event_id={{ m.event_id | urlencode }}&amp;stream_seq={{ m.stream_seq }}">
+              Inspect Row (seq={{ m.stream_seq }})
+            </a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% else %}
+{% set a = detail.alert %}
+{% set exp = detail.explanation %}
+{% set ev_dict = exp.get("event", {}) if exp is not none else {} %}
+{% set mp = exp.get("model_prediction", {}) if exp is not none else {} %}
+{% set cg = exp.get("causal_graph_context", {}) if exp is not none else {} %}
+{% set att = exp.get("attention_evidence", {}) if exp is not none else {} %}
+{% set mitre = exp.get("mitre_attack_candidates", {}) if exp is not none else {} %}
+{% set rp = exp.get("replay_provenance", {}) if exp is not none else {} %}
+
+<div class="page-header">
+  <div>
+    <h1>Alert Investigation</h1>
+    <div class="subtitle">
+      Event <span class="mono">{{ a.event_id }}</span> · <span class="mono">stream_seq={{ a.stream_seq }}</span>
+      {% if a.line_no is not none %} · <span class="mono">line_no={{ a.line_no }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="btn-row">
+    {% if detail.chain_summary is not none %}
+    <a class="btn" href="/chains/{{ detail.chain_summary.chain_id | urlencode }}">
+      Correlated Chain: {{ detail.chain_summary.chain_id }}
+    </a>
+    {% endif %}
+    <a class="btn" href="/alerts">Back to Alerts</a>
+  </div>
+</div>
+
+{% if exp is not none and rp.get("coverage_verification_state") == "coverage_incomplete" %}
+<div class="banner banner-bad">
+  <strong>Incomplete Historical Coverage:</strong> Replay status for this alert is <span class="mono">coverage_incomplete</span> (<span class="mono">{{ rp.get("history_completeness_status", "unknown") }}</span>). Pre-alert history may be partial.
+</div>
+{% elif exp is not none and rp.get("coverage_verification_state") == "coverage_assumed" %}
+<div class="banner banner-warn">
+  <strong>Assumed Coverage:</strong> Stream start matches boundary without a trusted full-prefix manifest (<span class="mono">coverage_assumed</span>).
+</div>
+{% endif %}
+
+<section class="grid-two">
+  <div class="card">
+    <div class="card-title">
+      <span>Observed Telemetry Facts</span>
+      <span class="pill pill-info">OBSERVED TELEMETRY</span>
+    </div>
+    <table>
+      <tbody>
+        <tr><th>Event ID (Original)</th><td class="mono">{{ a.event_id }}</td></tr>
+        <tr><th>Stream Seq / Line No</th><td class="mono">{{ a.stream_seq }} / {{ a.line_no if a.line_no is not none else "—" }}</td></tr>
+        <tr><th>Timestamp / Day</th><td class="mono">t={{ a.time }}s (Day {{ a.day_index }}, split={{ a.split }})</td></tr>
+        <tr><th>Src &rarr; Dst User</th><td class="mono">{{ a.src_user }} &rarr; {{ a.dst_user }}</td></tr>
+        <tr><th>Src &rarr; Dst Computer</th><td class="mono">{{ a.src_computer }} &rarr; {{ a.dst_computer }}</td></tr>
+        <tr><th>Auth / Logon Type</th><td class="mono">{{ a.auth_type }} / {{ a.logon_type }}</td></tr>
+        <tr><th>Orientation / Result</th><td class="mono">{{ a.orientation }} / {{ a.result }}</td></tr>
+        <tr><th>Strict Pre-Update Upper Bound</th><td class="mono">t' &lt; {{ a.time }}s</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Inferred Model Signals &amp; Score Verification</span>
+      <span class="pill pill-warn">INFERRED SIGNAL</span>
+    </div>
+    <table>
+      <tbody>
+        <tr><th>Anomaly Score</th><td class="mono">{{ "%.6f"|format(a.anomaly_score) }} ({{ a.score_direction }})</td></tr>
+        <tr><th>Compatibility Score</th><td class="mono">{{ "%.6f"|format(a.compatibility_score) }}</td></tr>
+        <tr><th>Daily Rank / Budgets</th><td class="mono">#{{ a.rank }} · budgets=[{{ a.in_budgets | join(", ") }}]</td></tr>
+        <tr>
+          <th>Cold-Start Flags</th>
+          <td class="mono">
+            user={{ a.is_cold_start_user }}, src_host={{ a.is_cold_start_src_host }}, dst_host={{ a.is_cold_start_dst_host }}
+          </td>
+        </tr>
+        <tr><th>Model / Checkpoint</th><td class="mono">{{ a.model_architecture }} ({{ a.model_name }}, epoch={{ a.checkpoint_epoch if a.checkpoint_epoch is not none else "—" }})</td></tr>
+        <tr>
+          <th>Checkpoint SHA-256</th>
+          <td class="mono">{{ a.checkpoint_sha256 if a.checkpoint_sha256 else "—" }}</td>
+        </tr>
+        <tr>
+          <th>Original Score Parity</th>
+          <td>
+            <span class="pill pill-warn">{{ mp.get("recomputed_score_parity_status", "not_verified") }}</span>
+            <div class="kpi-sub">{{ mp.get("recomputed_score_parity_reason", "Phase 7.1 omits original batch sampling context; original inference parity is not verified.") }}</div>
+          </td>
+        </tr>
+        {% if mp and mp.get("recomputed_subgraph_anomaly_score") is not none %}
+        <tr>
+          <th>Reconstructed-Subgraph Score</th>
+          <td class="mono">
+            anom={{ "%.6f"|format(mp.get("recomputed_subgraph_anomaly_score")) }}, compat={{ "%.6f"|format(mp.get("recomputed_subgraph_compatibility_score")) }}
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-title">
+    <span>Module 3 · Causal Graph Explorer (Strict Pre-Alert History t' &lt; {{ a.time }})</span>
+    {% if detail.causal_status == "available" %}
+    <span class="pill pill-ok">AVAILABLE</span>
+    {% else %}
+    <span class="pill pill-warn">{{ detail.causal_status }}</span>
+    {% endif %}
+  </div>
+
+  {{ causal_svg | safe }}
+
+  {% if detail.causal_status != "available" %}
+  <div class="banner banner-warn" style="margin-top: 12px;">
+    <strong>Causal Graph Context Unavailable ({{ detail.causal_status }}):</strong>
+    {{ detail.causal_reason }}
+  </div>
+  {% else %}
+  {% set tri = cg.get("tripartite_edge_history", {}) %}
+  {% set sub = cg.get("subgraph", {}) %}
+  <div style="margin-top: 14px;" class="grid-two">
+    <div>
+      <div class="card-title">
+        <span>Tripartite Edge History Prior to Alert</span>
+        <span class="mono">mode={{ cg.get("reconstruction_mode", "—") }}</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Relation</th>
+            <th>Observed Before Alert?</th>
+            <th>Count</th>
+            <th>First Seen</th>
+            <th>Last Seen</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rel_key, rel_label in [
+            ("R1_user_to_dst", "R1 user -> dst (logon_to)"),
+            ("R2_user_to_src", "R2 user -> src (originates_at)"),
+            ("R3_src_to_dst", "R3 src -> dst (communicates_with)")
+          ] %}
+          {% set h = tri.get(rel_key, {}) %}
+          <tr>
+            <td class="mono">{{ rel_label }}</td>
+            <td class="mono">{{ h.get("historical", False) }}</td>
+            <td class="mono">{{ h.get("count", 0) }}</td>
+            <td class="mono">{{ h.get("first_seen", -1.0) }}</td>
+            <td class="mono">{{ h.get("last_seen", -1.0) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <div class="card-title">
+        <span>Subgraph Bounds &amp; Structural Stats</span>
+        <span class="mono">hops={{ sub.get("max_hops", "—") }} · truncated={{ sub.get("truncated", False) }}</span>
+      </div>
+      <table>
+        <tbody>
+          <tr><th>As-Of Upper Bound</th><td class="mono">t' &lt; {{ cg.get("as_of_strict_upper_bound") }}s</td></tr>
+          <tr><th>Tracker Last Committed</th><td class="mono">{{ cg.get("tracker_last_committed_time") }}</td></tr>
+          <tr><th>History Window</th><td class="mono">{{ sub.get("history_window_seconds") if sub.get("history_window_seconds") is not none else "unbounded prefix" }}</td></tr>
+          <tr><th>Edge Budget / Total</th><td class="mono">max_edges={{ sub.get("max_edges") }}, candidates={{ sub.get("total_candidate_edges") }}, truncated={{ sub.get("truncated") }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if sub.get("edges") %}
+  <div class="table-wrap" style="margin-top: 14px;">
+    <table>
+      <thead>
+        <tr>
+          <th>Hop</th>
+          <th>Relation</th>
+          <th>Source</th>
+          <th>Target</th>
+          <th>Count</th>
+          <th>First Seen</th>
+          <th>Last Seen</th>
+          <th>Age (s)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in sub.get("edges", []) %}
+        <tr>
+          <td class="mono">{{ e.get("hop_distance") }}</td>
+          <td class="mono">{{ e.get("relation") }}</td>
+          <td class="mono">{{ e.get("src_type") }}:{{ e.get("src_entity") }}</td>
+          <td class="mono">{{ e.get("dst_type") }}:{{ e.get("dst_entity") }}</td>
+          <td class="mono">{{ e.get("recurrence_count") }}</td>
+          <td class="mono">{{ e.get("first_seen") }}</td>
+          <td class="mono">{{ e.get("last_seen") }}</td>
+          <td class="mono">{{ e.get("age_seconds") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="grid-two">
+  <div class="card">
+    <div class="card-title">
+      <span>Model Attention Evidence</span>
+      {% if detail.attention_status == "available" %}
+      <span class="pill pill-info">PER-RELATION SOFTMAX</span>
+      {% elif detail.attention_status == "not_applicable_graphsage" %}
+      <span class="pill">NOT APPLICABLE (GRAPHSAGE)</span>
+      {% else %}
+      <span class="pill pill-warn">UNAVAILABLE</span>
+      {% endif %}
+    </div>
+    {% if detail.attention_status != "available" %}
+    <div class="banner {{ 'banner-info' if detail.attention_status == 'not_applicable_graphsage' else 'banner-warn' }}">
+      <strong>{{ detail.attention_status }}:</strong> {{ detail.attention_reason }}
+    </div>
+    {% else %}
+    <div class="banner banner-warn">
+      <strong>Not Causal Proof (<span class="mono">is_causal_proof={{ att.get("is_causal_proof") }}</span>):</strong>
+      {{ att.get("caveat", "") }}
+    </div>
+    <p class="subtitle">
+      Layer <span class="mono">{{ att.get("layer_idx") }}</span> · Fanout <span class="mono">{{ att.get("sampled_fanout") }}</span> ·
+      Reconstructed-Subgraph Score Invariance Verified: <span class="mono">{{ att.get("score_invariance_verified") }}</span>
+    </p>
+    {% for role, rel_map in att.get("per_target_relation_edges", {}).items() %}
+      {% for rel_name, edges in rel_map.items() %}
+      <div class="card-title" style="margin-top: 10px;">
+        <span class="mono">{{ role }} · {{ rel_name }}</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Source Neighbor</th>
+              <th>Mean Alpha</th>
+              <th>Heads</th>
+              <th>Last Seen</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for edge in edges %}
+            <tr>
+              <td class="mono">{{ edge.get("source_type") }}:{{ edge.get("source_entity") }}</td>
+              <td class="mono">{{ "%.6f"|format(edge.get("mean_alpha", 0.0)) }}</td>
+              <td class="mono">{{ edge.get("head_alphas", []) | join(", ") }}</td>
+              <td class="mono">{{ edge.get("edge_last_seen") if edge.get("edge_last_seen") is not none else "—" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endfor %}
+    {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-title">
+      <span>Conservative MITRE ATT&amp;CK Candidates</span>
+      {% if detail.mitre_status == "available" %}
+      <span class="pill pill-warn">CANDIDATE · LOW CONFIDENCE</span>
+      {% elif detail.mitre_status == "no_findings" %}
+      <span class="pill">NO CANDIDATE MATCH</span>
+      {% else %}
+      <span class="pill pill-warn">UNAVAILABLE</span>
+      {% endif %}
+    </div>
+    {% if detail.mitre_status == "unavailable_no_explanation" %}
+    <div class="banner banner-warn">
+      <strong>Unavailable:</strong> {{ detail.mitre_reason }}
+    </div>
+    {% elif detail.mitre_status == "no_findings" %}
+    <div class="banner banner-info">
+      <strong>No Candidate Findings:</strong> {{ detail.mitre_reason }}
+    </div>
+    {% else %}
+    <div class="banner banner-warn">
+      <strong>Candidate Hypothesis Only (<span class="mono">is_confirmed_attack_technique={{ mitre.get("is_confirmed_attack_technique", False) }}</span>):</strong>
+      Authentication telemetry cannot confirm malicious intent or specific remote protocols.
+    </div>
+    {% for cand in mitre.get("candidate_techniques", []) %}
+    <div class="card" style="margin-bottom: 10px;">
+      <div class="card-title">
+        <span>{{ cand.get("technique_id") }} · {{ cand.get("name") }}</span>
+        <span class="pill pill-warn">{{ cand.get("status") }} / {{ cand.get("confidence") }}</span>
+      </div>
+      <p>{{ cand.get("rationale") }}</p>
+      <div class="kpi-label">Observed Evidence</div>
+      <ul class="notice-list">
+        {% for item in cand.get("observed_evidence", []) %}
+        <li class="mono">{{ item }}</li>
+        {% endfor %}
+      </ul>
+      <div class="kpi-label" style="margin-top: 8px;">Limitations</div>
+      <ul class="notice-list">
+        {% for lim in cand.get("limitations", []) %}
+        <li>{{ lim }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+    {% endif %}
+    <div class="btn-row" style="margin-top: 8px;">
+      <a class="btn" href="/mitre">View MITRE ATT&amp;CK Matrix &amp; Unsupported Techniques</a>
+    </div>
+  </div>
+</section>
+
+{% if exp is not none %}
+<section class="card">
+  <div class="card-title">
+    <span>Per-Alert Replay Provenance</span>
+    <span class="mono">{{ rp.get("coverage_verification_state", "coverage_incomplete") }}</span>
+  </div>
+  <table>
+    <tbody>
+      <tr><th>Replay Mode</th><td class="mono">{{ rp.get("replay_mode") }}</td></tr>
+      <tr><th>History Completeness</th><td class="mono">{{ rp.get("history_completeness_status") }}</td></tr>
+      <tr><th>Replay Window / Events Committed</th><td class="mono">{{ rp.get("replay_start_time") }}..{{ rp.get("replay_end_time") }}s · events={{ rp.get("events_committed") }}</td></tr>
+      <tr><th>Initial State Last Committed</th><td class="mono">{{ rp.get("initial_state_last_committed_time") if rp.get("initial_state_last_committed_time") is not none else "none" }}</td></tr>
+      <tr><th>Coverage Bounds (Required / Effective)</th><td class="mono">{{ rp.get("required_coverage_start") }} / {{ rp.get("effective_replay_coverage_start") }}</td></tr>
+    </tbody>
+  </table>
+  {% if rp.get("notes") %}
+  <ul class="notice-list">
+    {% for n in rp.get("notes", []) %}
+    <li>{{ n }}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}
